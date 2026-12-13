@@ -41,7 +41,8 @@
 </head>
 <body>
 <div class="wrap">
-  <h1>لوحة المسؤول - سحب الكرتيلا</h1>
+  <h1 id="adminTitle">لوحة المسؤول</h1>
+  <p class="muted" id="adminSub" style="margin:-6px 0 12px"></p>
 
   <div id="gate" class="card">
     <h2 id="gateTitle">دخول المسؤول</h2>
@@ -59,13 +60,16 @@
       <div class="stat"><b id="cTotal">0</b><span>مسجلين</span></div>
       <div class="stat"><b id="cRight">0</b><span>جاوبوا صح</span></div>
       <div class="stat"><b id="cWrong">0</b><span>جاوبوا غلط</span></div>
+      <div class="stat"><b id="cNoTime">0</b><span>مكملوش الوقت</span></div>
       <div class="stat"><b id="cRound">1</b><span>الجولة</span></div>
     </div>
 
     <div class="card">
       <h2>الأسئلة</h2>
       <label>عنوان الصفحة</label>
-      <input id="title" type="text">
+      <input id="title" type="text" placeholder="اجتماع شباب الأنبا صرابامون">
+      <label style="margin-top:10px">العنوان الفرعي</label>
+      <input id="subtitle" type="text" placeholder="تيم تى ذياكونيا">
       <label style="margin-top:10px"><input type="checkbox" id="open"> السحب مفتوح (الناس تقدر تسجل)</label>
       <div id="qs"></div>
       <div class="row" style="margin-top:10px">
@@ -216,6 +220,10 @@ async function loadAll(){
   SEC = s.exists() ? s.data() : { answers:{}, winner:null };
   PUB.questions = PUB.questions || [];
   el("title").value = PUB.title || "";
+  el("subtitle").value = PUB.subtitle || "";
+  el("adminTitle").textContent = "لوحة المسؤول - " + (PUB.title || "سحب");
+  el("adminSub").textContent = PUB.subtitle || "";
+  document.title = "لوحة المسؤول - " + (PUB.title || "سحب");
   el("open").checked = PUB.open !== false;
   el("cRound").textContent = PUB.round || 1;
   renderQs(); renderWinner();
@@ -223,9 +231,15 @@ async function loadAll(){
 }
 
 function isCorrect(e){
+  if(e.done === false || e.timedOut === true) return false;
   const qs = (PUB.questions||[]).filter(q => q.live !== false);
   if(!qs.length) return false;
   return qs.every(q => (e.answers||{})[q.id] === (SEC.answers||{})[q.id]);
+}
+function statusOf(e, ok){
+  if(e.done === false) return ["مكملش", "muted"];
+  if(e.timedOut === true) return ["خلص الوقت", "muted"];
+  return ok ? ["صح", "ok"] : ["غلط", "no"];
 }
 
 async function loadEntries(){
@@ -236,9 +250,11 @@ async function loadEntries(){
   }catch(e){ console.error(e); }
   ENTRIES.sort((a,b) => (a.at && a.at.seconds ? a.at.seconds : 0) - (b.at && b.at.seconds ? b.at.seconds : 0));
   const right = ENTRIES.filter(isCorrect).length;
+  const noTime = ENTRIES.filter(e => e.done === false || e.timedOut === true).length;
   el("cTotal").textContent = ENTRIES.length;
   el("cRight").textContent = right;
-  el("cWrong").textContent = ENTRIES.length - right;
+  el("cWrong").textContent = ENTRIES.length - right - noTime;
+  el("cNoTime").textContent = noTime;
   const qs = (PUB.questions||[]).filter(q => q.live !== false);
   const box = el("entries"); box.innerHTML = "";
   if(!ENTRIES.length){ box.innerHTML = '<p class="muted">مفيش حد سجل لسه.</p>'; return; }
@@ -252,9 +268,10 @@ async function loadEntries(){
       return o ? o.text : "—";
     }).join(" / ");
     const ok = isCorrect(e);
-    tr.innerHTML = "<td></td><td></td><td class='" + (ok?"ok":"no") + "'>" + (ok?"صح":"غلط") + "</td><td class='muted'></td>";
+    const st = statusOf(e, ok);
+    tr.innerHTML = "<td></td><td></td><td class='" + st[1] + "'>" + st[0] + "</td><td class='muted'></td>";
     tr.children[0].textContent = e.name || "";
-    tr.children[1].textContent = ans;
+    tr.children[1].textContent = ans || "—";
     tr.children[3].textContent = e.at && e.at.seconds ? new Date(e.at.seconds*1000).toLocaleString("ar-EG") : "";
     tb.appendChild(tr);
   });
@@ -278,6 +295,7 @@ el("save").addEventListener("click", async () => {
       options:(q.options||[]).filter(o => (o.text||"").trim()).map(o => ({ id:o.id, text:o.text.trim() })) }));
     await setDoc(doc(db, "quiz", "public"), {
       title: el("title").value.trim() || "سحب الكرتيلا",
+      subtitle: el("subtitle").value.trim(),
       round: PUB.round || 1,
       open: el("open").checked,
       questions: qs,
@@ -285,6 +303,10 @@ el("save").addEventListener("click", async () => {
     });
     await setDoc(doc(db, "quiz", "secret"), { answers: SEC.answers || {}, winner: SEC.winner || null }, { merge: true });
     PUB.questions = qs;
+    PUB.title = el("title").value.trim() || "سحب الكرتيلا";
+    PUB.subtitle = el("subtitle").value.trim();
+    el("adminTitle").textContent = "لوحة المسؤول - " + PUB.title;
+    el("adminSub").textContent = PUB.subtitle || "";
     msg("saveMsg","اتحفظ ✓");
     await loadEntries();
   }catch(e){ msg("saveMsg","مشكلة في الحفظ: " + (e.code||e.message), true); }
