@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>سحب الكرتيلا</title>
+<meta name="theme-color" content="#0f5132">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#f6f4ef;--card:#fff;--ink:#1d2430;--muted:#6b7280;--brand:#0f5132;--brand2:#c9a227;--line:#e6e1d6;--ok:#0f5132;--bad:#b42318}
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{font-family:'Tajawal',system-ui,-apple-system,'Segoe UI',Tahoma,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:18px 14px 40px}
+  .wrap{width:100%;max-width:520px}
+  header{text-align:center;margin:8px 0 18px}
+  .badge{display:inline-block;background:var(--brand);color:#fff;font-size:13px;padding:6px 14px;border-radius:999px;letter-spacing:.2px}
+  h1{font-size:26px;line-height:1.35;margin:14px 0 6px;font-weight:700}
+  .sub{color:var(--muted);font-size:15px;margin:0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin:14px 0;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+  .q{font-size:19px;font-weight:700;margin:0 0 14px;line-height:1.5}
+  .qnum{color:var(--brand2);font-weight:700;font-size:15px;display:block;margin-bottom:6px}
+  label.opt{display:flex;align-items:flex-start;gap:10px;border:1.5px solid var(--line);border-radius:14px;padding:13px 14px;margin:9px 0;cursor:pointer;font-size:17px;line-height:1.45;transition:border-color .15s,background .15s}
+  label.opt:active{background:#faf9f6}
+  label.opt input{appearance:none;-webkit-appearance:none;width:22px;height:22px;border:2px solid #c7c2b6;border-radius:50%;margin:0;flex:0 0 auto;position:relative;top:1px}
+  label.opt input:checked{border-color:var(--brand);background:radial-gradient(circle,var(--brand) 0 46%,transparent 50%)}
+  label.opt.sel{border-color:var(--brand);background:#f1f7f3}
+  input[type=text]{width:100%;font-family:inherit;font-size:17px;padding:14px;border:1.5px solid var(--line);border-radius:14px;background:#fff;color:var(--ink)}
+  input[type=text]:focus{outline:none;border-color:var(--brand)}
+  .lbl{display:block;font-size:15px;color:var(--muted);margin:0 0 8px}
+  button.go{width:100%;font-family:inherit;font-size:18px;font-weight:700;color:#fff;background:var(--brand);border:0;border-radius:16px;padding:16px;margin-top:16px;cursor:pointer}
+  button.go:disabled{opacity:.55}
+  .msg{margin-top:14px;border-radius:14px;padding:14px;font-size:16px;line-height:1.6;display:none}
+  .msg.show{display:block}
+  .msg.ok{background:#eaf4ee;border:1px solid #bfdccb;color:#0f5132}
+  .msg.err{background:#fdf0ee;border:1px solid #f3c6c0;color:#8f1d13}
+  .msg.info{background:#f5f2e8;border:1px solid #e6d9a8;color:#6b5411}
+  footer{color:var(--muted);font-size:13px;text-align:center;margin-top:18px;line-height:1.7}
+  .hide{display:none!important}
+  .spinner{display:inline-block;width:18px;height:18px;border:2.5px solid rgba(255,255,255,.45);border-top-color:#fff;border-radius:50%;animation:sp .8s linear infinite;vertical-align:-3px;margin-inline-end:8px}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .winner{text-align:center;padding:6px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="badge" id="badge">سحب</span>
+    <h1 id="title">سحب الكرتيلا</h1>
+    <p class="sub" id="subtitle">اكتب اسمك وجاوب على السؤال، واللي يجاوب صح يدخل السحب</p>
+  </header>
+
+  <div id="loading" class="card" style="text-align:center;color:#6b7280">جارٍ التحميل…</div>
+
+  <form id="form" class="hide" novalidate>
+    <div id="questions"></div>
+    <div class="card">
+      <label class="lbl" for="name">اسمك</label>
+      <input id="name" type="text" autocomplete="name" enterkeyhint="done" placeholder="اكتب اسمك بالكامل" maxlength="60">
+    </div>
+    <button id="submit" class="go" type="submit">دخول السحب</button>
+    <div id="msg" class="msg"></div>
+  </form>
+
+  <div id="done" class="msg ok" style="margin-top:4px"></div>
+
+  <footer id="foot">الاسم الواحد يدخل مرة واحدة. اللي يجاوب صح بس هو اللي يدخل السحب.</footer>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getFirestore, doc, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { firebaseConfig } from "./firebase-config.js";
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+const el = (id) => document.getElementById(id);
+let QUIZ = null;
+
+function normName(s){
+  return (s||"").trim().replace(/\s+/g," ").replace(/[\u064B-\u0652\u0670\u0640]/g,"");
+}
+function slug(s){
+  return encodeURIComponent(normName(s).toLowerCase()).replace(/%/g,"_").slice(0,120);
+}
+function showMsg(kind, html){
+  const m = el("msg"); m.className = "msg show " + kind; m.innerHTML = html;
+}
+
+async function load(){
+  try{
+    const snap = await getDoc(doc(db, "quiz", "public"));
+    if(!snap.exists()){ el("loading").textContent = "الأسئلة لسه ما اتحطتش."; return; }
+    QUIZ = snap.data();
+    el("title").textContent = QUIZ.title || "سحب الكرتيلا";
+    document.title = QUIZ.title || "سحب الكرتيلا";
+    const qs = (QUIZ.questions||[]).filter(q => q.live !== false);
+    if(!QUIZ.open){ el("loading").classList.add("hide"); showDone("السحب مقفول دلوقتي. شكراً ليكم 🌿"); return; }
+    if(!qs.length){ el("loading").textContent = "الأسئلة لسه ما اتحطتش."; return; }
+    const box = el("questions"); box.innerHTML = "";
+    qs.forEach((q, qi) => {
+      const card = document.createElement("div"); card.className = "card";
+      const h = document.createElement("p"); h.className = "q";
+      h.innerHTML = (qs.length > 1 ? '<span class="qnum">سؤال ' + (qi+1) + ' من ' + qs.length + '</span>' : '') ;
+      h.appendChild(document.createTextNode(q.text || ""));
+      card.appendChild(h);
+      (q.options||[]).forEach(o => {
+        const l = document.createElement("label"); l.className = "opt";
+        const i = document.createElement("input"); i.type = "radio"; i.name = "q_" + q.id; i.value = o.id;
+        const s = document.createElement("span"); s.textContent = o.text || "";
+        l.appendChild(i); l.appendChild(s);
+        l.addEventListener("click", () => {
+          card.querySelectorAll("label.opt").forEach(x => x.classList.remove("sel"));
+          l.classList.add("sel");
+        });
+        card.appendChild(l);
+      });
+      box.appendChild(card);
+    });
+    el("loading").classList.add("hide");
+    el("form").classList.remove("hide");
+    el("badge").textContent = "سحب الكرتيلا";
+  }catch(e){
+    console.error(e);
+    el("loading").textContent = "حصلت مشكلة في التحميل. جرب تحدّث الصفحة.";
+  }
+}
+function showDone(html){
+  el("form").classList.add("hide");
+  const d = el("done"); d.innerHTML = html; d.style.display = "block";
+}
+
+el("form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const name = normName(el("name").value);
+  if(name.length < 3){ showMsg("err","اكتب اسمك الأول (٣ حروف على الأقل)."); el("name").focus(); return; }
+  const qs = (QUIZ.questions||[]).filter(q => q.live !== false);
+  const answers = {};
+  for(const q of qs){
+    const picked = document.querySelector('input[name="q_' + q.id + '"]:checked');
+    if(!picked){ showMsg("err","اختار إجابة على كل الأسئلة."); return; }
+    answers[q.id] = picked.value;
+  }
+  const btn = el("submit"); btn.disabled = true;
+  const old = btn.textContent; btn.innerHTML = '<span class="spinner"></span> بنسجل…';
+  try{
+    const id = slug(name);
+    await setDoc(doc(db, "rounds", String(QUIZ.round), "entries", id), {
+      name: name, nameKey: id, answers, at: serverTimestamp()
+    });
+    showDone('<strong>تم تسجيلك يا ' + name + ' ✓</strong><br>اسمك داخل السحب. اللي جاوب صح هو اللي هيتسحب عليه، والنتيجة هتتعلن قريب.');
+  }catch(e){
+    if(e && (e.code === "permission-denied" || String(e.message||"").includes("permission"))){
+      showDone('<strong>الاسم ده مسجل قبل كده.</strong><br>كل اسم بيدخل مرة واحدة. لو ده مش اسمك، كلم المسؤول.');
+    } else {
+      console.error(e);
+      showMsg("err","حصلت مشكلة، جرب تاني بعد شوية.");
+      btn.disabled = false; btn.textContent = old;
+    }
+  }
+});
+
+load();
+</script>
+</body>
+</html>

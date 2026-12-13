@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>لوحة المسؤول</title>
+<style>
+  :root{--bg:#f6f4ef;--card:#fff;--ink:#1d2430;--muted:#6b7280;--brand:#0f5132;--gold:#c9a227;--line:#e6e1d6;--bad:#b42318}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:'Tajawal',system-ui,-apple-system,'Segoe UI',Tahoma,sans-serif;background:var(--bg);color:var(--ink);padding:14px}
+  .wrap{max-width:820px;margin:0 auto}
+  h1{font-size:21px;margin:6px 0 14px}
+  h2{font-size:16px;margin:0 0 10px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:0 0 12px}
+  input[type=text],input[type=password],textarea{width:100%;font-family:inherit;font-size:16px;padding:11px;border:1.5px solid var(--line);border-radius:12px;background:#fff}
+  textarea{min-height:64px;resize:vertical}
+  label{font-size:14px;color:var(--muted);display:block;margin:8px 0 4px}
+  button{font-family:inherit;font-size:15px;font-weight:700;border:0;border-radius:12px;padding:11px 14px;background:var(--brand);color:#fff;cursor:pointer}
+  button.ghost{background:#efece4;color:var(--ink)}
+  button.danger{background:#fdecea;color:var(--bad)}
+  button:disabled{opacity:.5}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .qbox{border:1px dashed var(--line);border-radius:12px;padding:10px;margin:10px 0}
+  .opt{display:flex;gap:8px;align-items:center;margin:6px 0}
+  .opt input[type=text]{flex:1}
+  .opt input[type=radio]{width:20px;height:20px;accent-color:var(--brand)}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:right;padding:8px 6px;border-bottom:1px solid var(--line)}
+  th{color:var(--muted);font-weight:500;font-size:13px}
+  .ok{color:var(--brand);font-weight:700}
+  .no{color:var(--bad);font-weight:700}
+  .stats{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 12px}
+  .stat{flex:1;min-width:100px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;text-align:center}
+  .stat b{display:block;font-size:22px}
+  .stat span{font-size:13px;color:var(--muted)}
+  .winner{background:#0f5132;color:#fff;border-radius:16px;padding:18px;text-align:center;font-size:20px;font-weight:700;margin:10px 0}
+  .msg{margin:8px 0;font-size:14px}
+  .hide{display:none!important}
+  .muted{color:var(--muted);font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>لوحة المسؤول - سحب الكرتيلا</h1>
+
+  <div id="gate" class="card">
+    <h2 id="gateTitle">دخول المسؤول</h2>
+    <p class="muted" id="gateHint">اكتب الباسورد.</p>
+    <label>الباسورد</label>
+    <input id="pw" type="password" autocomplete="current-password">
+    <label id="pw2wrap" class="hide">تأكيد الباسورد</label>
+    <input id="pw2" class="hide" type="password" autocomplete="new-password">
+    <div class="row" style="margin-top:12px"><button id="gateBtn">دخول</button></div>
+    <div id="gateMsg" class="msg"></div>
+  </div>
+
+  <div id="panel" class="hide">
+    <div class="stats">
+      <div class="stat"><b id="cTotal">0</b><span>مسجلين</span></div>
+      <div class="stat"><b id="cRight">0</b><span>جاوبوا صح</span></div>
+      <div class="stat"><b id="cWrong">0</b><span>جاوبوا غلط</span></div>
+      <div class="stat"><b id="cRound">1</b><span>الجولة</span></div>
+    </div>
+
+    <div class="card">
+      <h2>الأسئلة</h2>
+      <label>عنوان الصفحة</label>
+      <input id="title" type="text">
+      <label style="margin-top:10px"><input type="checkbox" id="open"> السحب مفتوح (الناس تقدر تسجل)</label>
+      <div id="qs"></div>
+      <div class="row" style="margin-top:10px">
+        <button class="ghost" id="addQ">+ سؤال</button>
+        <button id="save">حفظ</button>
+      </div>
+      <div id="saveMsg" class="msg"></div>
+    </div>
+
+    <div class="card">
+      <h2>السحب</h2>
+      <div class="row"><button id="draw">اسحب اسم واحد من اللي جاوبوا صح</button></div>
+      <div id="winnerBox"></div>
+    </div>
+
+    <div class="card">
+      <h2>المسجلين</h2>
+      <div id="entries"></div>
+    </div>
+
+    <div class="card">
+      <h2>جولة جديدة</h2>
+      <p class="muted">جولة جديدة = قائمة فاضية ونفس الأسئلة. مسح المدخلات = يمسح اللي في الجولة الحالية بس.</p>
+      <div class="row">
+        <button class="ghost" id="newRound">ابدأ جولة جديدة</button>
+        <button class="danger" id="clear">امسح مدخلات الجولة</button>
+      </div>
+      <div id="roundMsg" class="msg"></div>
+    </div>
+    <p class="muted" id="foot"></p>
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getFirestore, doc, getDoc, setDoc, deleteDoc, collection, getDocs, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { firebaseConfig } from "./firebase-config.js";
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+const auth = getAuth(app);
+const ADMIN_EMAIL = "quiz-admin@kalima-quiz.local";
+const el = (i) => document.getElementById(i);
+
+let PUB = null, SEC = null, ENTRIES = [], unsub = null;
+
+function msg(id, text, bad){ const m = el(id); m.textContent = text; m.style.color = bad ? "#b42318" : "#0f5132"; }
+
+onAuthStateChanged(auth, async (u) => {
+  if(!u){ el("panel").classList.add("hide"); el("gate").classList.remove("hide"); return; }
+  const a = await getDoc(doc(db, "quiz", "admin"));
+  if(!a.exists() || a.data().uid !== u.uid){
+    msg("gateMsg", "الحساب ده مش المسؤول.", true);
+    await signOut(auth);
+    return;
+  }
+  el("gate").classList.add("hide"); el("panel").classList.remove("hide");
+  await loadAll();
+});
+
+async function initGate(){
+  const a = await getDoc(doc(db, "quiz", "admin")).catch(()=>null);
+  if(a && a.exists()){
+    el("gateTitle").textContent = "دخول المسؤول";
+    el("gateHint").textContent = "اكتب الباسورد اللي اخترته أول مرة.";
+    el("pw2").classList.add("hide"); el("pw2wrap").classList.add("hide");
+    el("gateBtn").textContent = "دخول";
+    el("gateBtn").dataset.mode = "in";
+  } else {
+    el("gateTitle").textContent = "أول مرة: اختار باسورد";
+    el("gateHint").textContent = "الباسورد ده بتاعك انت بس، ومحدش هيشوفه غيرك. اكتبه واحفظه.";
+    el("pw2").classList.remove("hide"); el("pw2wrap").classList.remove("hide");
+    el("gateBtn").textContent = "تسجيل";
+    el("gateBtn").dataset.mode = "setup";
+  }
+}
+
+el("gateBtn").addEventListener("click", async () => {
+  const mode = el("gateBtn").dataset.mode || "in";
+  const pw = el("pw").value;
+  if(pw.length < 6){ msg("gateMsg","الباسورد ٦ حروف على الأقل.", true); return; }
+  el("gateBtn").disabled = true;
+  try{
+    if(mode === "setup"){
+      if(pw !== el("pw2").value){ msg("gateMsg","الباسورد مش متطابق.", true); el("gateBtn").disabled=false; return; }
+      const cred = await createUserWithEmailAndPassword(auth, ADMIN_EMAIL, pw);
+      await setDoc(doc(db, "quiz", "admin"), { uid: cred.user.uid });
+      msg("gateMsg","تمام، الباسورد اتسجل.");
+    } else {
+      await signInWithEmailAndPassword(auth, ADMIN_EMAIL, pw);
+    }
+  }catch(e){
+    msg("gateMsg", "مش عارف أدخل: " + (e.code||e.message), true);
+  }
+  el("gateBtn").disabled = false;
+});
+
+function optRow(q, o, qi, oi){
+  const d = document.createElement("div"); d.className = "opt";
+  const r = document.createElement("input"); r.type = "radio"; r.name = "ans_" + q.id; r.checked = (SEC.answers||{})[q.id] === o.id;
+  r.addEventListener("change", () => { SEC.answers = SEC.answers || {}; SEC.answers[q.id] = o.id; });
+  const t = document.createElement("input"); t.type = "text"; t.value = o.text || "";
+  t.placeholder = "نص الاختيار";
+  t.addEventListener("input", () => { o.text = t.value; });
+  const x = document.createElement("button"); x.className = "danger"; x.textContent = "×";
+  x.addEventListener("click", () => { q.options = q.options.filter(z => z.id !== o.id); renderQs(); });
+  d.appendChild(r); d.appendChild(t); d.appendChild(x);
+  return d;
+}
+
+function renderQs(){
+  const box = el("qs"); box.innerHTML = "";
+  (PUB.questions||[]).forEach((q, qi) => {
+    const w = document.createElement("div"); w.className = "qbox";
+    const head = document.createElement("div"); head.className = "row";
+    const t = document.createElement("input"); t.type = "text"; t.value = q.text || ""; t.placeholder = "نص السؤال";
+    t.addEventListener("input", () => { q.text = t.value; });
+    const live = document.createElement("label"); live.style.margin = "0"; live.style.whiteSpace = "nowrap";
+    const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = q.live !== false;
+    cb.addEventListener("change", () => { q.live = cb.checked; });
+    live.appendChild(cb); live.appendChild(document.createTextNode(" ظاهر"));
+    const del = document.createElement("button"); del.className = "danger"; del.textContent = "امسح السؤال";
+    del.addEventListener("click", () => { PUB.questions = PUB.questions.filter(z => z.id !== q.id); renderQs(); });
+    head.appendChild(t); head.appendChild(live); head.appendChild(del);
+    w.appendChild(head);
+    (q.options||[]).forEach(o => w.appendChild(optRow(q, o, qi, 0)));
+    const addO = document.createElement("button"); addO.className = "ghost"; addO.textContent = "+ اختيار";
+    addO.addEventListener("click", () => {
+      const n = (q.options||[]).length;
+      q.options = q.options || [];
+      q.options.push({ id: "o" + Date.now().toString(36) + n, text: "" });
+      renderQs();
+    });
+    w.appendChild(addO);
+    const hint = document.createElement("p"); hint.className = "muted"; hint.textContent = "الدائرة جنب الاختيار = الإجابة الصح";
+    w.appendChild(hint);
+    box.appendChild(w);
+  });
+}
+
+async function loadAll(){
+  const p = await getDoc(doc(db, "quiz", "public"));
+  const s = await getDoc(doc(db, "quiz", "secret"));
+  PUB = p.exists() ? p.data() : { title:"سحب الكرتيلا", round:1, open:true, questions:[
+    { id:"q1", text:"السؤال هنا (امسحه واكتب سؤالك)", live:true, options:[{id:"o1",text:"اختيار ١"},{id:"o2",text:"اختيار ٢"},{id:"o3",text:"اختيار ٣"}] }
+  ]};
+  SEC = s.exists() ? s.data() : { answers:{}, winner:null };
+  PUB.questions = PUB.questions || [];
+  el("title").value = PUB.title || "";
+  el("open").checked = PUB.open !== false;
+  el("cRound").textContent = PUB.round || 1;
+  renderQs(); renderWinner();
+  await loadEntries();
+}
+
+function isCorrect(e){
+  const qs = (PUB.questions||[]).filter(q => q.live !== false);
+  if(!qs.length) return false;
+  return qs.every(q => (e.answers||{})[q.id] === (SEC.answers||{})[q.id]);
+}
+
+async function loadEntries(){
+  ENTRIES = [];
+  try{
+    const snap = await getDocs(collection(db, "rounds", String(PUB.round||1), "entries"));
+    snap.forEach(d => ENTRIES.push({ id:d.id, ...d.data() }));
+  }catch(e){ console.error(e); }
+  ENTRIES.sort((a,b) => (a.at && a.at.seconds ? a.at.seconds : 0) - (b.at && b.at.seconds ? b.at.seconds : 0));
+  const right = ENTRIES.filter(isCorrect).length;
+  el("cTotal").textContent = ENTRIES.length;
+  el("cRight").textContent = right;
+  el("cWrong").textContent = ENTRIES.length - right;
+  const qs = (PUB.questions||[]).filter(q => q.live !== false);
+  const box = el("entries"); box.innerHTML = "";
+  if(!ENTRIES.length){ box.innerHTML = '<p class="muted">مفيش حد سجل لسه.</p>'; return; }
+  const t = document.createElement("table");
+  t.innerHTML = "<thead><tr><th>الاسم</th><th>الإجابة</th><th>صح؟</th><th>الوقت</th></tr></thead>";
+  const tb = document.createElement("tbody");
+  ENTRIES.forEach(e => {
+    const tr = document.createElement("tr");
+    const ans = qs.map(q => {
+      const o = (q.options||[]).find(z => z.id === (e.answers||{})[q.id]);
+      return o ? o.text : "—";
+    }).join(" / ");
+    const ok = isCorrect(e);
+    tr.innerHTML = "<td></td><td></td><td class='" + (ok?"ok":"no") + "'>" + (ok?"صح":"غلط") + "</td><td class='muted'></td>";
+    tr.children[0].textContent = e.name || "";
+    tr.children[1].textContent = ans;
+    tr.children[3].textContent = e.at && e.at.seconds ? new Date(e.at.seconds*1000).toLocaleString("ar-EG") : "";
+    tb.appendChild(tr);
+  });
+  t.appendChild(tb); box.appendChild(t);
+}
+
+function renderWinner(){
+  const w = SEC.winner;
+  el("winnerBox").innerHTML = w ? '<div class="winner">الفايز: ' + (w.name||"") + '</div>' : "";
+}
+
+el("addQ").addEventListener("click", () => {
+  PUB.questions.push({ id:"q" + Date.now().toString(36), text:"", live:true, options:[{id:"o"+Date.now().toString(36)+"a",text:""},{id:"o"+Date.now().toString(36)+"b",text:""}] });
+  renderQs();
+});
+
+el("save").addEventListener("click", async () => {
+  el("save").disabled = true;
+  try{
+    const qs = (PUB.questions||[]).map(q => ({ id:q.id, text:q.text||"", live:q.live !== false,
+      options:(q.options||[]).filter(o => (o.text||"").trim()).map(o => ({ id:o.id, text:o.text.trim() })) }));
+    await setDoc(doc(db, "quiz", "public"), {
+      title: el("title").value.trim() || "سحب الكرتيلا",
+      round: PUB.round || 1,
+      open: el("open").checked,
+      questions: qs,
+      updatedAt: serverTimestamp()
+    });
+    await setDoc(doc(db, "quiz", "secret"), { answers: SEC.answers || {}, winner: SEC.winner || null }, { merge: true });
+    PUB.questions = qs;
+    msg("saveMsg","اتحفظ ✓");
+    await loadEntries();
+  }catch(e){ msg("saveMsg","مشكلة في الحفظ: " + (e.code||e.message), true); }
+  el("save").disabled = false;
+});
+
+el("draw").addEventListener("click", async () => {
+  const right = ENTRIES.filter(isCorrect);
+  if(!right.length){ msg("roundMsg","مفيش حد جاوب صح لسه.", true); return; }
+  const pick = right[Math.floor(Math.random()*right.length)];
+  SEC.winner = { name: pick.name, at: Date.now() };
+  await setDoc(doc(db, "quiz", "secret"), { winner: SEC.winner }, { merge: true });
+  renderWinner();
+  msg("roundMsg","اتسحب من " + right.length + " اسم جاوبوا صح.");
+});
+
+el("newRound").addEventListener("click", async () => {
+  const r = (PUB.round||1) + 1;
+  await setDoc(doc(db, "quiz", "public"), { round: r }, { merge: true });
+  await setDoc(doc(db, "quiz", "secret"), { winner: null }, { merge: true });
+  PUB.round = r; SEC.winner = null;
+  el("cRound").textContent = r; renderWinner();
+  await loadEntries();
+  msg("roundMsg","بدأت جولة " + r + ". الأسئلة زي ما هي.");
+});
+
+el("clear").addEventListener("click", async () => {
+  if(!confirm("تمسح كل المدخلات في الجولة الحالية؟")) return;
+  for(const e of ENTRIES){ try{ await deleteDoc(doc(db, "rounds", String(PUB.round||1), "entries", e.id)); }catch(err){ console.error(err); } }
+  await loadEntries();
+  msg("roundMsg","المدخلات اتمسحت.");
+});
+
+el("foot").textContent = "كل ما تحفظ، التغيير يظهر للناس على طول.";
+initGate();
+</script>
+</body>
+</html>
