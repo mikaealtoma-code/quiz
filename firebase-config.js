@@ -1,8 +1,7 @@
 export const firebaseConfig = {
-  apiKey: "AIzaSyCh2hlBfKnudWH_qzNndsDvj0sGy9q5J00",
-  authDomain: "kalima-center.firebaseapp.com",
-  projectId: "kalima-center",
-  storageBucket: "kalima-center.firebasestorage.app",
-  messagingSenderId: "329664968219",
-  appId: "1:329664968219:web:795979eeeba9b40e58aabe"
-};
+    apiKey: "AIzaSyBe2FiLo1ykcKl8xTO0R0_525Pxybo5qUo",
+    authDomain: "quiz-draw-6c31a.firebaseapp.com",
+    projectId: "quiz-draw-6c31a",
+    storageBucket: "quiz-draw-6c31a.firebasestorage.app",
+    messagingSenderId: "442904398338",
+    appId: "1:442904398338:web:8dc672cd253b3fc56ff51b";
