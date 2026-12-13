@@ -15,6 +15,10 @@
   body{font-family:'Tajawal',system-ui,-apple-system,'Segoe UI',Tahoma,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:18px 14px 40px}
   .wrap{width:100%;max-width:520px}
   header{text-align:center;margin:8px 0 18px}
+  .logos{display:flex;align-items:center;justify-content:center;gap:18px;margin:0 0 14px}
+  .logos img{display:block;height:84px;width:auto}
+  .logos img.tall{height:104px}
+  @media (max-width:560px){.logos{flex-direction:column;gap:10px;margin-bottom:12px}.logos img{height:74px}.logos img.tall{height:94px}}
   .badge{display:inline-block;background:var(--brand);color:#fff;font-size:13px;padding:6px 14px;border-radius:999px;letter-spacing:.2px}
   h1{font-size:25px;line-height:1.4;margin:14px 0 6px;font-weight:700}
   .sub{color:var(--muted);font-size:15px;margin:0}
@@ -51,6 +55,10 @@
 <body>
 <div class="wrap">
   <header>
+    <div class="logos">
+      <img src="./ti-diakonia-brass.png" alt="شعار تى ذياكونيا" width="201" height="200">
+      <img class="tall" src="./ava-srabamon-youth.png" alt="شعار اجتماع شباب الأنبا صرابامون" width="169" height="260">
+    </div>
     <span class="badge" id="badge">سحب</span>
     <h1 id="title">اجتماع شباب الأنبا صرابامون</h1>
     <p class="sub" id="subtitle">تيم تى ذياكونيا</p>
