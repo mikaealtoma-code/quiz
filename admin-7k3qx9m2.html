@@ -133,6 +133,14 @@ onAuthStateChanged(auth, async (u) => {
 
 async function initGate(){
   const a = await getDoc(doc(db, "quiz", "admin")).catch(()=>null);
+  const p = await getDoc(doc(db, "quiz", "public")).catch(()=>null);
+  if(p && p.exists()){
+    const d = p.data();
+    const t = (d.title||"").trim() || "سحب";
+    el("adminTitle").textContent = "لوحة المسؤول - " + t;
+    el("adminSub").textContent = (d.subtitle||"").trim();
+    document.title = "لوحة المسؤول - " + t;
+  }
   if(a && a.exists()){
     el("gateTitle").textContent = "دخول المسؤول";
     el("gateHint").textContent = "اكتب الباسورد اللي اخترته أول مرة.";
