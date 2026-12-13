@@ -115,12 +115,13 @@ const auth = getAuth(app);
 const ADMIN_EMAIL = "quiz-admin@kalima-quiz.local";
 const el = (i) => document.getElementById(i);
 
-let PUB = null, SEC = null, ENTRIES = [], unsub = null;
+let PUB = null, SEC = null, ENTRIES = [], unsub = null, SETUP = false;
 
 function msg(id, text, bad){ const m = el(id); m.textContent = text; m.style.color = bad ? "#b42318" : "#0f5132"; }
 
 onAuthStateChanged(auth, async (u) => {
   if(!u){ el("panel").classList.add("hide"); el("gate").classList.remove("hide"); return; }
+  if(SETUP) return;
   const a = await getDoc(doc(db, "quiz", "admin"));
   if(!a.exists() || a.data().uid !== u.uid){
     msg("gateMsg", "الحساب ده مش المسؤول.", true);
@@ -164,9 +165,13 @@ el("gateBtn").addEventListener("click", async () => {
   try{
     if(mode === "setup"){
       if(pw !== el("pw2").value){ msg("gateMsg","الباسورد مش متطابق.", true); el("gateBtn").disabled=false; return; }
+      SETUP = true;
       const cred = await createUserWithEmailAndPassword(auth, ADMIN_EMAIL, pw);
       await setDoc(doc(db, "quiz", "admin"), { uid: cred.user.uid });
+      SETUP = false;
       msg("gateMsg","تمام، الباسورد اتسجل.");
+      el("gate").classList.add("hide"); el("panel").classList.remove("hide");
+      await loadAll();
     } else {
       await signInWithEmailAndPassword(auth, ADMIN_EMAIL, pw);
     }
