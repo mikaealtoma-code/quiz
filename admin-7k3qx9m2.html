@@ -167,7 +167,12 @@ el("gateBtn").addEventListener("click", async () => {
       if(pw !== el("pw2").value){ msg("gateMsg","الباسورد مش متطابق.", true); el("gateBtn").disabled=false; return; }
       SETUP = true;
       const cred = await createUserWithEmailAndPassword(auth, ADMIN_EMAIL, pw);
-      await setDoc(doc(db, "quiz", "admin"), { uid: cred.user.uid });
+      let saved = false, lastErr = null;
+      for(let i = 0; i < 5 && !saved; i++){
+        try{ await setDoc(doc(db, "quiz", "admin"), { uid: cred.user.uid }); saved = true; }
+        catch(err){ lastErr = err; await new Promise(r => setTimeout(r, 700)); }
+      }
+      if(!saved) throw lastErr || new Error("save-failed");
       SETUP = false;
       msg("gateMsg","تمام، الباسورد اتسجل.");
       el("gate").classList.add("hide"); el("panel").classList.remove("hide");
