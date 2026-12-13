@@ -176,6 +176,7 @@ el("gateBtn").addEventListener("click", async () => {
       await signInWithEmailAndPassword(auth, ADMIN_EMAIL, pw);
     }
   }catch(e){
+    SETUP = false;
     msg("gateMsg", "مش عارف أدخل: " + (e.code||e.message), true);
   }
   el("gateBtn").disabled = false;
