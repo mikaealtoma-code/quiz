@@ -172,7 +172,7 @@ el("gateBtn").addEventListener("click", async () => {
       if(code.length < 8){ msg("gateMsg","اكتب كود التفعيل اللي جالك.", true); el("gateBtn").disabled=false; return; }
       SETUP = true;
       try{
-        await setDoc(doc(db, "quiz", "claim"), { code: code, expiresAt: Date.now() + 10 * 60 * 1000 });
+        await setDoc(doc(db, "quiz", "claim"), { code: code, expiresAt: Date.now() + 2 * 60 * 1000 });
       }catch(err){
         SETUP = false;
         msg("gateMsg", "كود التفعيل مش صح.", true);
@@ -187,7 +187,10 @@ el("gateBtn").addEventListener("click", async () => {
       }
       if(!saved) throw lastErr || new Error("save-failed");
       SETUP = false;
-      try{ await deleteDoc(doc(db, "quiz", "claim")); }catch(err){}
+      for(let i = 0; i < 3; i++){
+        try{ await deleteDoc(doc(db, "quiz", "claim")); break; }
+        catch(err){ await new Promise(r => setTimeout(r, 800)); }
+      }
       msg("gateMsg","تمام، الباسورد اتسجل.");
       el("gate").classList.add("hide"); el("panel").classList.remove("hide");
       await loadAll();
