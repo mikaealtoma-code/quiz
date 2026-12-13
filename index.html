@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#0f5132">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&family=Noto+Sans+Coptic&display=swap" rel="stylesheet">
 <style>
   :root{--bg:#f6f4ef;--card:#fff;--ink:#1d2430;--muted:#6b7280;--brand:#0f5132;--brand2:#c9a227;--line:#e6e1d6;--ok:#0f5132;--bad:#b42318}
   *{box-sizing:border-box}
@@ -15,13 +15,22 @@
   body{font-family:'Tajawal',system-ui,-apple-system,'Segoe UI',Tahoma,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:18px 14px 40px}
   .wrap{width:100%;max-width:520px}
   header{text-align:center;margin:8px 0 18px}
-  .logos{display:flex;align-items:center;justify-content:center;gap:18px;margin:0 0 14px}
-  .logos img{display:block;height:84px;width:auto}
-  .logos img.tall{height:104px}
-  @media (max-width:560px){.logos{flex-direction:column;gap:10px;margin-bottom:12px}.logos img{height:74px}.logos img.tall{height:94px}}
+  .row{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:12px}
+  .row img{display:block;height:36px;width:auto;flex:0 0 auto}
+  .row.subrow{margin-top:6px;gap:8px}
+  .row.subrow img{height:30px}
+  .row h1{margin:0}
+  .row .sub{margin:0}
+  @media (max-width:560px){
+    .row{gap:7px;margin-top:10px}
+    .row img{height:26px}
+    .row h1{font-size:21px}
+    .row.subrow{gap:6px;margin-top:5px}
+    .row.subrow img{height:22px}
+  }
   .badge{display:inline-block;background:var(--brand);color:#fff;font-size:13px;padding:6px 14px;border-radius:999px;letter-spacing:.2px}
   h1{font-size:25px;line-height:1.4;margin:14px 0 6px;font-weight:700}
-  .sub{color:var(--muted);font-size:15px;margin:0}
+  .sub{color:var(--muted);font-size:16px;margin:0;font-family:'Noto Sans Coptic','Segoe UI Historic','FreeSerif',serif;letter-spacing:.3px;unicode-bidi:plaintext}
   .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin:14px 0;box-shadow:0 1px 2px rgba(16,24,40,.04)}
   .q{font-size:19px;font-weight:700;margin:0 0 14px;line-height:1.5}
   .qnum{color:var(--brand2);font-weight:700;font-size:15px;display:block;margin-bottom:6px}
@@ -55,13 +64,15 @@
 <body>
 <div class="wrap">
   <header>
-    <div class="logos">
-      <img src="./ti-diakonia-brass.png" alt="شعار تى ذياكونيا" width="201" height="200">
-      <img class="tall" src="./ava-srabamon-youth.png" alt="شعار اجتماع شباب الأنبا صرابامون" width="169" height="260">
-    </div>
     <span class="badge" id="badge">سحب</span>
-    <h1 id="title">اجتماع شباب الأنبا صرابامون</h1>
-    <p class="sub" id="subtitle">تيم تى ذياكونيا</p>
+    <div class="row">
+      <img src="./ava-srabamon-youth.png" alt="شعار اجتماع شباب الأنبا صرابامون" width="169" height="260">
+      <h1 id="title">اجتماع شباب الأنبا صرابامون</h1>
+    </div>
+    <div class="row subrow">
+      <img src="./ti-diakonia-brass.png" alt="شعار تى ذياكونيا" width="201" height="200">
+      <p class="sub" id="subtitle">Ⲧⲓ Ⲇⲓⲁⲕⲟⲛⲓⲁ</p>
+    </div>
   </header>
 
   <div id="loading" class="card" style="text-align:center;color:#6b7280">جارٍ التحميل…</div>
