@@ -51,6 +51,8 @@
     <input id="pw" type="password" autocomplete="current-password">
     <label id="pw2wrap" class="hide">تأكيد الباسورد</label>
     <input id="pw2" class="hide" type="password" autocomplete="new-password">
+    <label id="codeWrap" class="hide">كود التفعيل</label>
+    <input id="code" class="hide" type="text" autocomplete="off" placeholder="الكود اللي جالك من المسؤول">
     <div class="row" style="margin-top:12px"><button id="gateBtn">دخول</button></div>
     <div id="gateMsg" class="msg"></div>
   </div>
@@ -150,8 +152,9 @@ async function initGate(){
     el("gateBtn").dataset.mode = "in";
   } else {
     el("gateTitle").textContent = "أول مرة: اختار باسورد";
-    el("gateHint").textContent = "الباسورد ده بتاعك انت بس، ومحدش هيشوفه غيرك. اكتبه واحفظه.";
+    el("gateHint").textContent = "الباسورد ده بتاعك انت بس، ومحدش هيشوفه غيرك. اكتبه واحفظه، ومعاه كود التفعيل اللي جالك.";
     el("pw2").classList.remove("hide"); el("pw2wrap").classList.remove("hide");
+    el("code").classList.remove("hide"); el("codeWrap").classList.remove("hide");
     el("gateBtn").textContent = "تسجيل";
     el("gateBtn").dataset.mode = "setup";
   }
@@ -165,7 +168,17 @@ el("gateBtn").addEventListener("click", async () => {
   try{
     if(mode === "setup"){
       if(pw !== el("pw2").value){ msg("gateMsg","الباسورد مش متطابق.", true); el("gateBtn").disabled=false; return; }
+      const code = (el("code").value || "").trim().toUpperCase();
+      if(code.length < 8){ msg("gateMsg","اكتب كود التفعيل اللي جالك.", true); el("gateBtn").disabled=false; return; }
       SETUP = true;
+      try{
+        await setDoc(doc(db, "quiz", "claim"), { code: code, expiresAt: Date.now() + 10 * 60 * 1000 });
+      }catch(err){
+        SETUP = false;
+        msg("gateMsg", "كود التفعيل مش صح.", true);
+        el("gateBtn").disabled = false;
+        return;
+      }
       const cred = await createUserWithEmailAndPassword(auth, ADMIN_EMAIL, pw);
       let saved = false, lastErr = null;
       for(let i = 0; i < 5 && !saved; i++){
@@ -174,6 +187,7 @@ el("gateBtn").addEventListener("click", async () => {
       }
       if(!saved) throw lastErr || new Error("save-failed");
       SETUP = false;
+      try{ await deleteDoc(doc(db, "quiz", "claim")); }catch(err){}
       msg("gateMsg","تمام، الباسورد اتسجل.");
       el("gate").classList.add("hide"); el("panel").classList.remove("hide");
       await loadAll();
@@ -253,7 +267,10 @@ function isCorrect(e){
   if(e.done === false || e.timedOut === true) return false;
   const qs = (PUB.questions||[]).filter(q => q.live !== false);
   if(!qs.length) return false;
-  return qs.every(q => (e.answers||{})[q.id] === (SEC.answers||{})[q.id]);
+  return qs.every(q => {
+    const right = (SEC.answers||{})[q.id];
+    return typeof right === "string" && right !== "" && (e.answers||{})[q.id] === right;
+  });
 }
 function statusOf(e, ok){
   if(e.done === false) return ["مكملش", "muted"];
