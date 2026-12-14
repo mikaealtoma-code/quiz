@@ -168,7 +168,8 @@ el("gateBtn").addEventListener("click", async () => {
   try{
     if(mode === "setup"){
       if(pw !== el("pw2").value){ msg("gateMsg","الباسورد مش متطابق.", true); el("gateBtn").disabled=false; return; }
-      const code = (el("code").value || "").trim().toUpperCase();
+      const raw = (el("code").value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+      const code = raw.length === 12 ? raw.slice(0,4) + "-" + raw.slice(4,8) + "-" + raw.slice(8,12) : raw;
       if(code.length < 8){ msg("gateMsg","اكتب كود التفعيل اللي جالك.", true); el("gateBtn").disabled=false; return; }
       SETUP = true;
       try{
