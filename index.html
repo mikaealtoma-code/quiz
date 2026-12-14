@@ -23,7 +23,7 @@
   .row .sub{margin:0}
   .badge{display:inline-block;background:var(--brand);color:#fff;font-size:13px;padding:6px 14px;border-radius:999px;letter-spacing:.2px}
   h1{font-size:25px;line-height:1.4;margin:14px 0 6px;font-weight:700}
-  .sub{color:var(--muted);font-size:16px;margin:0;font-family:'Noto Sans Coptic','Segoe UI Historic','FreeSerif',serif;letter-spacing:.3px;unicode-bidi:plaintext}
+  .sub{color:var(--ink);font-size:21px;font-weight:500;margin:0;font-family:'Noto Sans Coptic','Segoe UI Historic','FreeSerif',serif;letter-spacing:.4px;unicode-bidi:plaintext;line-height:1.5}
   .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin:14px 0;box-shadow:0 1px 2px rgba(16,24,40,.04)}
   .q{font-size:22px;font-weight:700;margin:0 0 14px;line-height:1.5}
   .qnum{color:var(--brand2);font-weight:700;font-size:15px;display:block;margin-bottom:6px}
@@ -67,6 +67,7 @@
     .row h1{font-size:21px}
     .row.subrow{gap:6px;margin-top:5px}
     .row.subrow img{height:22px}
+    .row .sub{font-size:18px}
   }
 </style>
 </head>
@@ -96,6 +97,13 @@
     <div id="startMsg" class="msg"></div>
   </div>
 
+
+  <div id="waitStep" class="card hide" style="text-align:center">
+    <p style="font-size:19px;font-weight:700;margin:0 0 8px">استنى المسؤول يبدأ</p>
+    <p class="hint" id="waitWho" style="margin:0"></p>
+    <p class="hint" style="margin-top:10px">أول ما يبدأ، الأسئلة هتظهر لوحدها. كل سؤال ١٠ ثواني.</p>
+  </div>
+
   <div id="quizStep" class="hide">
     <div class="card">
       <div class="timer" id="timerWrap">
@@ -115,7 +123,7 @@
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getFirestore, doc, getDoc, setDoc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
 
 const app = initializeApp(firebaseConfig);
@@ -132,9 +140,9 @@ const TEAMS = [
 ];
 const teamOf = (id) => TEAMS.find(t => t.id === id) || null;
 
-let QUIZ = null, QS = [], QI = 0;
-let NAME = "", NAMEKEY = "", TEAM = null;
-let ANSWERS = {}, deadline = 0, timerId = null, qLocked = false, finalized = false;
+let QUIZ = null, QS = [], QI = -1;
+let NAME = "", NAMEKEY = "", TEAM = null, DEV = "";
+let ANSWERS = {}, startMs = 0, runTimer = null, running = false, finalized = false;
 
 function normName(s){
   return (s||"").trim().replace(/\s+/g," ").replace(/[\u064B-\u0652\u0670\u0640]/g,"");
@@ -142,8 +150,20 @@ function normName(s){
 function slug(s){
   return encodeURIComponent(normName(s).toLowerCase()).replace(/%/g,"_").slice(0,120);
 }
+function deviceId(){
+  let d = null;
+  try{ d = localStorage.getItem("quiz_dev"); }catch(e){}
+  if(!d){
+    d = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : ("dev" + Date.now() + Math.random().toString(36).slice(2, 10));
+    try{ localStorage.setItem("quiz_dev", d); }catch(e){}
+  }
+  return d;
+}
 function entryRef(){
   return doc(db, "rounds", String(QUIZ.round || 1), "entries", NAMEKEY);
+}
+function devRef(){
+  return doc(db, "rounds", String(QUIZ.round || 1), "devices", DEV);
 }
 function showStartMsg(kind, text){
   const m = el("startMsg"); m.className = "msg show " + kind; m.textContent = text;
@@ -200,19 +220,27 @@ el("startBtn").addEventListener("click", async () => {
   const name = normName(el("name").value);
   if(name.length < 3){ showStartMsg("err","اكتب اسمك الأول (٣ حروف على الأقل)."); el("name").focus(); return; }
   if(!TEAM){ showStartMsg("err","اختار فريقك الأول."); return; }
-  const id = slug(name);
+  DEV = deviceId();
+  NAMEKEY = slug(name);
   btn.disabled = true;
   btn.innerHTML = '<span class="spinner"></span> بنسجل اسمك…';
   try{
-    await setDoc(doc(db, "rounds", String(QUIZ.round || 1), "entries", id), {
-      name: name, nameKey: id, team: TEAM, answers: {}, at: serverTimestamp(), done: false
+    const used = await getDoc(devRef());
+    if(used.exists()){
+      btn.disabled = false; btn.textContent = "يلا نبدأ";
+      showStartMsg("err","الجهاز ده دخل قبل كده. كل جهاز بيدخل مرة واحدة.");
+      return;
+    }
+    await setDoc(entryRef(), {
+      name: name, nameKey: NAMEKEY, team: TEAM, answers: {}, at: serverTimestamp(), done: false
     });
-    NAME = name; NAMEKEY = id;
-    QI = 0; ANSWERS = {}; finalized = false; qLocked = false;
+    NAME = name;
+    try{ await setDoc(devRef(), { name: name, at: serverTimestamp() }); }catch(e){ console.error(e); }
     el("startMsg").className = "msg";
     el("startStep").classList.add("hide");
-    el("quizStep").classList.remove("hide");
-    showQuestion();
+    el("waitWho").textContent = NAME + " — " + (teamOf(TEAM) ? teamOf(TEAM).emoji + " " + teamOf(TEAM).label : "");
+    el("waitStep").classList.remove("hide");
+    watchRun();
   }catch(e){
     btn.disabled = false;
     btn.textContent = "يلا نبدأ";
@@ -225,13 +253,48 @@ el("startBtn").addEventListener("click", async () => {
   }
 });
 
-function showQuestion(){
-  const q = QS[QI];
-  qLocked = false;
+function watchRun(){
+  onSnapshot(doc(db, "quiz", "public"), (snap) => {
+    const d = snap.data() || {};
+    if(d.live === true && d.startedAt && !running){
+      const ms = (d.startedAt && typeof d.startedAt.toMillis === "function") ? d.startedAt.toMillis() : Number(d.startedAt);
+      startMs = ms;
+      beginRun();
+    }
+  }, (e) => console.error(e));
+}
+
+function beginRun(){
+  running = true;
+  el("waitStep").classList.add("hide");
+  el("quizStep").classList.remove("hide");
+  QI = -1;
+  runTimer = setInterval(tickRun, 100);
+  tickRun();
+}
+function stopRun(){
+  if(runTimer){ clearInterval(runTimer); runTimer = null; }
+}
+function currentIndex(){
+  return Math.floor((Date.now() - startMs) / LIMIT);
+}
+function tickRun(){
+  if(finalized) return;
+  const idx = currentIndex();
+  if(idx >= QS.length){ stopRun(); finish(); return; }
+  if(idx !== QI){ QI = idx; renderQuestion(idx); }
+  const left = LIMIT - ((Date.now() - startMs) % LIMIT);
+  el("clock").textContent = String(Math.ceil(left / 1000));
+  el("barFill").style.width = (left / LIMIT * 100).toFixed(1) + "%";
+  el("timerWrap").classList.toggle("urgent", left <= 3000);
+}
+
+function renderQuestion(i){
+  const q = QS[i];
   const head = el("qText");
   head.innerHTML = "";
   const n = document.createElement("span"); n.className = "qnum";
-  n.textContent = "مسألة " + (QI + 1) + " من " + QS.length;
+  n.textContent = "مسألة " + (i + 1) + " من " + QS.length;
   head.appendChild(n);
   head.appendChild(document.createTextNode(q.text || ""));
   const box = el("opts");
@@ -239,50 +302,17 @@ function showQuestion(){
   (q.options || []).forEach(o => {
     const b = document.createElement("button");
     b.type = "button"; b.className = "opt"; b.textContent = o.text || "";
+    if(ANSWERS[q.id] === o.id){ b.classList.add("picked"); b.disabled = true; }
     b.addEventListener("click", () => pick(q, o, b));
     box.appendChild(b);
   });
-  startTimer();
 }
 
 function pick(q, o, btn){
-  if(qLocked || finalized) return;
-  qLocked = true;
-  stopTimer();
+  if(finalized || ANSWERS[q.id]) return;
   ANSWERS[q.id] = o.id;
   btn.classList.add("picked");
   el("opts").querySelectorAll("button.opt").forEach(x => { x.disabled = true; });
-  setTimeout(() => { nextQuestion(); }, 300);
-}
-
-function nextQuestion(){
-  if(finalized) return;
-  if(QI + 1 < QS.length){ QI++; showQuestion(); }
-  else finish();
-}
-
-function startTimer(){
-  stopTimer();
-  deadline = Date.now() + LIMIT;
-  el("timerWrap").classList.remove("urgent");
-  tick();
-  timerId = setInterval(tick, 100);
-}
-function stopTimer(){
-  if(timerId){ clearInterval(timerId); timerId = null; }
-}
-function tick(){
-  const left = Math.max(0, deadline - Date.now());
-  el("clock").textContent = String(Math.ceil(left / 1000));
-  el("barFill").style.width = (left / LIMIT * 100).toFixed(1) + "%";
-  el("timerWrap").classList.toggle("urgent", left <= 3000);
-  if(left <= 0){ stopTimer(); timeUp(); }
-}
-function timeUp(){
-  if(qLocked || finalized) return;
-  qLocked = true;
-  el("opts").querySelectorAll("button.opt").forEach(x => { x.disabled = true; });
-  nextQuestion();
 }
 
 async function writeResult(){
@@ -300,20 +330,21 @@ async function writeResult(){
 
 async function finish(){
   if(finalized) return;
-  finalized = true; qLocked = true;
-  stopTimer();
+  finalized = true;
+  stopRun();
   const ok = await writeResult();
   el("quizStep").classList.add("hide");
   const answered = QS.filter(q => ANSWERS[q.id]).length;
   const t = teamOf(TEAM);
   const d = el("done");
-  if(!ok){
-    d.innerHTML = '<div class="res"><span class="big">حصلت مشكلة في التسجيل</span><div class="line">إجاباتك مش وصلت. كلم المسؤول عشان يسجلك.</div></div>';
-    return;
-  }
   d.innerHTML = "";
   const card = document.createElement("div"); card.className = "res";
-  const big = document.createElement("span"); big.className = "big"; big.textContent = "تم يا " + NAME + " ✓";
+  if(!ok){
+    const big = document.createElement("span"); big.className = "big"; big.textContent = "حصلت مشكلة في التسجيل";
+    const line = document.createElement("div"); line.className = "line"; line.textContent = "إجاباتك مش وصلت. كلم المسؤول عشان يسجلك.";
+    card.appendChild(big); card.appendChild(line); d.appendChild(card); return;
+  }
+  const big = document.createElement("span"); big.className = "big"; big.textContent = "خلصت يا " + NAME + " ✓";
   const l1 = document.createElement("div"); l1.className = "line"; l1.textContent = "فريقك: " + (t ? t.emoji + " " + t.label : "—");
   const l2 = document.createElement("div"); l2.className = "line"; l2.textContent = "جاوبت على " + answered + " من " + QS.length + " في الوقت";
   const note = document.createElement("div"); note.className = "note"; note.textContent = "إجاباتك اتحفظت. الترتيب والنتايج هتظهر عند المسؤول.";

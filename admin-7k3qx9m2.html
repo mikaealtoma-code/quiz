@@ -67,6 +67,16 @@
     </div>
 
     <div class="card">
+      <h2>المسابقة</h2>
+      <p class="muted" id="runState">المسابقة لسه ما بدأتش.</p>
+      <div class="row" style="margin-top:10px">
+        <button id="startRun">ابدأ المسابقة</button>
+        <button class="ghost" id="stopRun">وقف</button>
+      </div>
+      <div id="runMsg" class="msg"></div>
+    </div>
+
+    <div class="card">
       <h2>الأسئلة</h2>
       <label>عنوان الصفحة</label>
       <input id="title" type="text" placeholder="اجتماع شباب الأنبا صرابامون">
@@ -417,6 +427,53 @@ el("clear").addEventListener("click", async () => {
   for(const e of ENTRIES){ try{ await deleteDoc(doc(db, "rounds", String(PUB.round||1), "entries", e.id)); }catch(err){ console.error(err); } }
   await loadEntries();
   msg("roundMsg","المدخلات اتمسحت.");
+});
+
+
+function runMs(){
+  const v = PUB && PUB.startedAt;
+  if(!v) return null;
+  if(typeof v.toMillis === "function") return v.toMillis();
+  if(typeof v.seconds === "number") return v.seconds * 1000;
+  const n = Number(v);
+  return isFinite(n) ? n : null;
+}
+function runStatusText(){
+  const ms = runMs();
+  const qs = (PUB && PUB.questions ? PUB.questions : []).filter(q => q.live !== false).length;
+  if(!PUB || PUB.live !== true || ms === null) return "المسابقة لسه ما بدأتش. اضغط ابدأ لما الناس تكون جاهزة.";
+  const idx = Math.floor((Date.now() - ms) / 10000);
+  if(idx < 0) return "المسابقة هتبدأ خلال لحظات…";
+  if(idx >= qs) return "المسابقة خلصت (" + qs + " من " + qs + ").";
+  return "شغالة — مسألة " + (idx + 1) + " من " + qs;
+}
+function refreshRunState(){
+  const s = el("runState");
+  if(s && !el("panel").classList.contains("hide")) s.textContent = runStatusText();
+}
+setInterval(refreshRunState, 1000);
+
+el("startRun").addEventListener("click", async () => {
+  if(!confirm("تبدأ المسابقة دلوقتي لكل الناس؟ كل واحد هيشوف نفس المسألة في نفس الوقت.")) return;
+  el("startRun").disabled = true;
+  try{
+    await setDoc(doc(db, "quiz", "public"), { live: true, startedAt: serverTimestamp() }, { merge: true });
+    const p = await getDoc(doc(db, "quiz", "public"));
+    PUB = p.exists() ? p.data() : PUB;
+    msg("runMsg","بدأت المسابقة.");
+    refreshRunState();
+  }catch(e){ msg("runMsg","مشكلة: " + (e.code || e.message), true); }
+  el("startRun").disabled = false;
+});
+
+el("stopRun").addEventListener("click", async () => {
+  if(!confirm("توقف المسابقة؟")) return;
+  try{
+    await setDoc(doc(db, "quiz", "public"), { live: false }, { merge: true });
+    PUB.live = false;
+    msg("runMsg","اتوقفت.");
+    refreshRunState();
+  }catch(e){ msg("runMsg","مشكلة: " + (e.code || e.message), true); }
 });
 
 el("foot").textContent = "كل ما تحفظ، التغيير يظهر للناس على طول.";
