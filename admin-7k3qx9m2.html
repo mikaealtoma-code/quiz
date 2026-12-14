@@ -88,6 +88,11 @@
     </div>
 
     <div class="card">
+      <h2>ترتيب الفرق</h2>
+      <div id="teamRank"></div>
+    </div>
+
+    <div class="card">
       <h2>المسجلين</h2>
       <div id="entries"></div>
     </div>
@@ -115,6 +120,14 @@ const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 const auth = getAuth(app);
 const ADMIN_EMAIL = "quiz-admin@kalima-quiz.local";
+const TEAMS = [
+  { id: "nar",   label: "نار",         emoji: "🔥" },
+  { id: "defa",  label: "دفة",         emoji: "⛵" },
+  { id: "mizan", label: "ميزان",       emoji: "⚖️" },
+  { id: "bosla", label: "بوصلة",       emoji: "🧭" },
+  { id: "sa3a",  label: "ساعة رملية",  emoji: "⏳" }
+];
+const teamLabel = (id) => { const t = TEAMS.find(x => x.id === id); return t ? t.emoji + " " + t.label : "—"; };
 const el = (i) => document.getElementById(i);
 
 let PUB = null, SEC = null, ENTRIES = [], unsub = null, SETUP = false;
@@ -267,19 +280,24 @@ async function loadAll(){
   await loadEntries();
 }
 
+function scoreOf(e){
+  const qs = (PUB.questions||[]).filter(q => q.live !== false);
+  return qs.filter(q => {
+    const right = (SEC.answers||{})[q.id];
+    return typeof right === "string" && right !== "" && (e.answers||{})[q.id] === right;
+  }).length;
+}
 function isCorrect(e){
   if(e.done === false || e.timedOut === true) return false;
   const qs = (PUB.questions||[]).filter(q => q.live !== false);
   if(!qs.length) return false;
-  return qs.every(q => {
-    const right = (SEC.answers||{})[q.id];
-    return typeof right === "string" && right !== "" && (e.answers||{})[q.id] === right;
-  });
+  return scoreOf(e) === qs.length;
 }
-function statusOf(e, ok){
+function statusOf(e, score, total){
   if(e.done === false) return ["مكملش", "muted"];
   if(e.timedOut === true) return ["خلص الوقت", "muted"];
-  return ok ? ["صح", "ok"] : ["غلط", "no"];
+  const ok = total > 0 && score === total;
+  return [score + " / " + total, ok ? "ok" : "no"];
 }
 
 async function loadEntries(){
@@ -297,25 +315,46 @@ async function loadEntries(){
   el("cNoTime").textContent = noTime;
   const qs = (PUB.questions||[]).filter(q => q.live !== false);
   const box = el("entries"); box.innerHTML = "";
+  renderTeamRank();
   if(!ENTRIES.length){ box.innerHTML = '<p class="muted">مفيش حد سجل لسه.</p>'; return; }
   const t = document.createElement("table");
-  t.innerHTML = "<thead><tr><th>الاسم</th><th>الإجابة</th><th>صح؟</th><th>الوقت</th></tr></thead>";
+  t.innerHTML = "<thead><tr><th>الاسم</th><th>الفريق</th><th>صح من ١٠</th><th>الوقت</th></tr></thead>";
   const tb = document.createElement("tbody");
   ENTRIES.forEach(e => {
     const tr = document.createElement("tr");
-    const ans = qs.map(q => {
-      const o = (q.options||[]).find(z => z.id === (e.answers||{})[q.id]);
-      return o ? o.text : "—";
-    }).join(" / ");
-    const ok = isCorrect(e);
-    const st = statusOf(e, ok);
-    tr.innerHTML = "<td></td><td></td><td class='" + st[1] + "'>" + st[0] + "</td><td class='muted'></td>";
+    const score = scoreOf(e);
+    const total = (PUB.questions||[]).filter(q => q.live !== false).length;
+    const st = statusOf(e, score, total);
+    tr.innerHTML = "<td></td><td></td><td class='" + st[1] + "'></td><td class='muted'></td>";
     tr.children[0].textContent = e.name || "";
-    tr.children[1].textContent = ans || "—";
+    tr.children[1].textContent = teamLabel(e.team);
+    tr.children[2].textContent = st[0];
     tr.children[3].textContent = e.at && e.at.seconds ? new Date(e.at.seconds*1000).toLocaleString("ar-EG") : "";
     tb.appendChild(tr);
   });
   t.appendChild(tb); box.appendChild(t);
+}
+
+function renderTeamRank(){
+  const box = el("teamRank"); box.innerHTML = "";
+  const rows = TEAMS.map(t => {
+    const mine = ENTRIES.filter(e => e.team === t.id);
+    const sum = mine.reduce((a, e) => a + scoreOf(e), 0);
+    return { t, players: mine.length, sum };
+  }).sort((a, b) => b.sum - a.sum || b.players - a.players);
+  if(!ENTRIES.length){ box.innerHTML = '<p class="muted">مفيش فرق لسه.</p>'; return; }
+  const tb = document.createElement("table");
+  tb.innerHTML = "<thead><tr><th>الفريق</th><th>لاعبين</th><th>مجموع صح</th></tr></thead>";
+  const body = document.createElement("tbody");
+  rows.forEach(r => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = "<td></td><td class='muted'></td><td class='ok'></td>";
+    tr.children[0].textContent = r.t.emoji + " " + r.t.label;
+    tr.children[1].textContent = String(r.players);
+    tr.children[2].textContent = String(r.sum);
+    body.appendChild(tr);
+  });
+  tb.appendChild(body); box.appendChild(tb);
 }
 
 function renderWinner(){

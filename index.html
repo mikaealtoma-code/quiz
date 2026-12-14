@@ -21,22 +21,15 @@
   .row.subrow img{height:30px}
   .row h1{margin:0}
   .row .sub{margin:0}
-  @media (max-width:560px){
-    .row{gap:7px;margin-top:10px}
-    .row img{height:26px}
-    .row h1{font-size:21px}
-    .row.subrow{gap:6px;margin-top:5px}
-    .row.subrow img{height:22px}
-  }
   .badge{display:inline-block;background:var(--brand);color:#fff;font-size:13px;padding:6px 14px;border-radius:999px;letter-spacing:.2px}
   h1{font-size:25px;line-height:1.4;margin:14px 0 6px;font-weight:700}
   .sub{color:var(--muted);font-size:16px;margin:0;font-family:'Noto Sans Coptic','Segoe UI Historic','FreeSerif',serif;letter-spacing:.3px;unicode-bidi:plaintext}
   .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin:14px 0;box-shadow:0 1px 2px rgba(16,24,40,.04)}
-  .q{font-size:19px;font-weight:700;margin:0 0 14px;line-height:1.5}
+  .q{font-size:22px;font-weight:700;margin:0 0 14px;line-height:1.5}
   .qnum{color:var(--brand2);font-weight:700;font-size:15px;display:block;margin-bottom:6px}
-  button.opt{display:block;width:100%;text-align:right;font-family:inherit;font-size:17px;line-height:1.45;background:#fff;color:var(--ink);border:1.5px solid var(--line);border-radius:14px;padding:14px;margin:9px 0;cursor:pointer}
+  button.opt{display:block;width:100%;text-align:center;font-family:inherit;font-size:20px;font-weight:700;line-height:1.45;background:#fff;color:var(--ink);border:1.5px solid var(--line);border-radius:14px;padding:15px;margin:9px 0;cursor:pointer}
   button.opt:active{background:#faf9f6}
-  button.opt.picked{border-color:var(--brand);background:#f1f7f3;font-weight:700}
+  button.opt.picked{border-color:var(--brand);background:#f1f7f3}
   button.opt:disabled{opacity:.75}
   input[type=text]{width:100%;font-family:inherit;font-size:17px;padding:14px;border:1.5px solid var(--line);border-radius:14px;background:#fff;color:var(--ink)}
   input[type=text]:focus{outline:none;border-color:var(--brand)}
@@ -44,6 +37,11 @@
   button.go{width:100%;font-family:inherit;font-size:18px;font-weight:700;color:#fff;background:var(--brand);border:0;border-radius:16px;padding:16px;margin-top:16px;cursor:pointer}
   button.go:disabled{opacity:.55}
   .hint{font-size:14px;color:var(--muted);line-height:1.6;margin:10px 0 0;text-align:center}
+  .teams{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px;margin:0 0 4px}
+  button.team{font-family:inherit;display:flex;flex-direction:column;align-items:center;gap:4px;background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:12px 6px;cursor:pointer;color:var(--ink)}
+  button.team .em{font-size:24px;line-height:1}
+  button.team .nm{font-size:14px;font-weight:700}
+  button.team.sel{border-color:var(--brand);background:#f1f7f3;box-shadow:0 0 0 2px rgba(15,81,50,.12)}
   .timer{margin:0 0 16px}
   .tnum{display:flex;align-items:baseline;gap:6px;justify-content:flex-end;font-weight:700;color:var(--brand);font-size:22px;font-variant-numeric:tabular-nums}
   .tunit{font-size:13px;color:var(--muted);font-weight:500}
@@ -55,10 +53,21 @@
   .msg.show{display:block}
   .msg.ok{background:#eaf4ee;border:1px solid #bfdccb;color:#0f5132}
   .msg.err{background:#fdf0ee;border:1px solid #f3c6c0;color:#8f1d13}
+  .res{background:#eaf4ee;border:1px solid #bfdccb;border-radius:16px;padding:18px;text-align:center;margin:14px 0}
+  .res .big{font-size:24px;font-weight:700;display:block;margin-bottom:8px}
+  .res .line{font-size:17px;margin:6px 0;color:#0f5132}
+  .res .note{font-size:14px;color:var(--muted);margin-top:10px;line-height:1.6}
   footer{color:var(--muted);font-size:13px;text-align:center;margin-top:18px;line-height:1.7}
   .hide{display:none!important}
   .spinner{display:inline-block;width:18px;height:18px;border:2.5px solid rgba(255,255,255,.45);border-top-color:#fff;border-radius:50%;animation:sp .8s linear infinite;vertical-align:-3px;margin-inline-end:8px}
   @keyframes sp{to{transform:rotate(360deg)}}
+  @media (max-width:560px){
+    .row{gap:7px;margin-top:10px}
+    .row img{height:26px}
+    .row h1{font-size:21px}
+    .row.subrow{gap:6px;margin-top:5px}
+    .row.subrow img{height:22px}
+  }
 </style>
 </head>
 <body>
@@ -77,12 +86,14 @@
 
   <div id="loading" class="card" style="text-align:center;color:#6b7280">جارٍ التحميل…</div>
 
-  <div id="nameStep" class="card hide">
+  <div id="startStep" class="card hide">
     <label class="lbl" for="name">اسمك</label>
     <input id="name" type="text" autocomplete="name" enterkeyhint="done" placeholder="اكتب اسمك بالكامل" maxlength="60">
-    <button id="nameBtn" class="go" type="button">يلا نبدأ</button>
-    <p class="hint">أول ما تدوس، السؤال هيظهر وعندك ١٠ ثواني بس تجاوب فيها.</p>
-    <div id="nameMsg" class="msg"></div>
+    <label class="lbl" style="margin-top:16px">اختار فريقك</label>
+    <div class="teams" id="teams"></div>
+    <button id="startBtn" class="go" type="button">يلا نبدأ</button>
+    <p class="hint">١٠ مسائل جمع، كل مسألة ١٠ ثواني. لو الوقت خلص بتتحسب غلط وبنكمل.</p>
+    <div id="startMsg" class="msg"></div>
   </div>
 
   <div id="quizStep" class="hide">
@@ -94,12 +105,12 @@
       <p class="q" id="qText"></p>
       <div id="opts"></div>
     </div>
-    <p class="hint">دوس على الإجابة اللي تختارها قبل ما الوقت يخلص.</p>
+    <p class="hint">دوس على الإجابة الصح قبل ما الوقت يخلص.</p>
   </div>
 
-  <div id="done" class="msg ok" style="margin-top:4px"></div>
+  <div id="done"></div>
 
-  <footer id="foot">الاسم الواحد يدخل مرة واحدة. اللي يجاوب صح في الوقت بس هو اللي يدخل السحب.</footer>
+  <footer id="foot">الاسم الواحد يدخل مرة واحدة. اللي يجاوب صح على المسائل كلها هو اللي يدخل السحب.</footer>
 </div>
 
 <script type="module">
@@ -112,8 +123,17 @@ const db = getFirestore(app);
 const el = (id) => document.getElementById(id);
 const LIMIT = 10000;
 
+const TEAMS = [
+  { id: "nar",   label: "نار",         emoji: "🔥" },
+  { id: "defa",  label: "دفة",         emoji: "⛵" },
+  { id: "mizan", label: "ميزان",       emoji: "⚖️" },
+  { id: "bosla", label: "بوصلة",       emoji: "🧭" },
+  { id: "sa3a",  label: "ساعة رملية",  emoji: "⏳" }
+];
+const teamOf = (id) => TEAMS.find(t => t.id === id) || null;
+
 let QUIZ = null, QS = [], QI = 0;
-let NAME = "", NAMEKEY = "";
+let NAME = "", NAMEKEY = "", TEAM = null;
 let ANSWERS = {}, deadline = 0, timerId = null, qLocked = false, finalized = false;
 
 function normName(s){
@@ -125,17 +145,24 @@ function slug(s){
 function entryRef(){
   return doc(db, "rounds", String(QUIZ.round || 1), "entries", NAMEKEY);
 }
-function showNameMsg(kind, text){
-  const m = el("nameMsg"); m.className = "msg show " + kind; m.textContent = text;
+function showStartMsg(kind, text){
+  const m = el("startMsg"); m.className = "msg show " + kind; m.textContent = text;
 }
-function showDone(strongText, rest){
-  el("nameStep").classList.add("hide");
-  el("quizStep").classList.add("hide");
-  const d = el("done"); d.innerHTML = "";
-  const b = document.createElement("strong"); b.textContent = strongText;
-  d.appendChild(b);
-  if(rest){ d.appendChild(document.createElement("br")); d.appendChild(document.createTextNode(rest)); }
-  d.style.display = "block";
+function renderTeams(){
+  const box = el("teams"); box.innerHTML = "";
+  TEAMS.forEach(t => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "team"; b.dataset.team = t.id;
+    const em = document.createElement("span"); em.className = "em"; em.textContent = t.emoji;
+    const nm = document.createElement("span"); nm.className = "nm"; nm.textContent = t.label;
+    b.appendChild(em); b.appendChild(nm);
+    b.addEventListener("click", () => {
+      TEAM = t.id;
+      box.querySelectorAll("button.team").forEach(x => x.classList.toggle("sel", x.dataset.team === t.id));
+      el("startMsg").className = "msg";
+    });
+    box.appendChild(b);
+  });
 }
 
 async function load(){
@@ -150,10 +177,11 @@ async function load(){
     el("subtitle").textContent = st;
     if(!st) el("subtitle").classList.add("hide");
     QS = (QUIZ.questions || []).filter(q => q.live !== false);
-    if(QUIZ.open === false){ el("loading").classList.add("hide"); showDone("السحب مقفول دلوقتي.", "شكراً ليكم 🌿"); return; }
+    if(QUIZ.open === false){ el("loading").classList.add("hide"); showClosed(); return; }
     if(!QS.length){ el("loading").textContent = "الأسئلة لسه ما اتحطتش."; return; }
     el("loading").classList.add("hide");
-    el("nameStep").classList.remove("hide");
+    renderTeams();
+    el("startStep").classList.remove("hide");
     el("badge").textContent = "سحب";
   }catch(e){
     console.error(e);
@@ -161,32 +189,38 @@ async function load(){
   }
 }
 
-el("nameBtn").addEventListener("click", async () => {
-  const btn = el("nameBtn");
+function showClosed(){
+  const d = el("done");
+  d.innerHTML = '<div class="res"><span class="big">السحب مقفول دلوقتي</span><div class="line">شكراً ليكم 🌿</div></div>';
+}
+
+el("startBtn").addEventListener("click", async () => {
+  const btn = el("startBtn");
   if(btn.disabled) return;
   const name = normName(el("name").value);
-  if(name.length < 3){ showNameMsg("err","اكتب اسمك الأول (٣ حروف على الأقل)."); el("name").focus(); return; }
+  if(name.length < 3){ showStartMsg("err","اكتب اسمك الأول (٣ حروف على الأقل)."); el("name").focus(); return; }
+  if(!TEAM){ showStartMsg("err","اختار فريقك الأول."); return; }
   const id = slug(name);
   btn.disabled = true;
   btn.innerHTML = '<span class="spinner"></span> بنسجل اسمك…';
   try{
     await setDoc(doc(db, "rounds", String(QUIZ.round || 1), "entries", id), {
-      name: name, nameKey: id, answers: {}, at: serverTimestamp(), done: false
+      name: name, nameKey: id, team: TEAM, answers: {}, at: serverTimestamp(), done: false
     });
     NAME = name; NAMEKEY = id;
     QI = 0; ANSWERS = {}; finalized = false; qLocked = false;
-    el("nameMsg").className = "msg";
-    el("nameStep").classList.add("hide");
+    el("startMsg").className = "msg";
+    el("startStep").classList.add("hide");
     el("quizStep").classList.remove("hide");
     showQuestion();
   }catch(e){
     btn.disabled = false;
     btn.textContent = "يلا نبدأ";
     if(e && (e.code === "permission-denied" || String(e.message || "").includes("permission"))){
-      showNameMsg("err","الاسم ده مسجل قبل كده. كل اسم بيدخل مرة واحدة، فمش هينفع تجرب تاني بنفس الاسم.");
+      showStartMsg("err","الاسم ده مسجل قبل كده. كل اسم بيدخل مرة واحدة، فمش هينفع تجرب تاني بنفس الاسم.");
     }else{
       console.error(e);
-      showNameMsg("err","حصلت مشكلة، جرب تاني بعد شوية.");
+      showStartMsg("err","حصلت مشكلة، جرب تاني بعد شوية.");
     }
   }
 });
@@ -196,11 +230,9 @@ function showQuestion(){
   qLocked = false;
   const head = el("qText");
   head.innerHTML = "";
-  if(QS.length > 1){
-    const n = document.createElement("span"); n.className = "qnum";
-    n.textContent = "سؤال " + (QI + 1) + " من " + QS.length;
-    head.appendChild(n);
-  }
+  const n = document.createElement("span"); n.className = "qnum";
+  n.textContent = "مسألة " + (QI + 1) + " من " + QS.length;
+  head.appendChild(n);
   head.appendChild(document.createTextNode(q.text || ""));
   const box = el("opts");
   box.innerHTML = "";
@@ -220,11 +252,13 @@ function pick(q, o, btn){
   ANSWERS[q.id] = o.id;
   btn.classList.add("picked");
   el("opts").querySelectorAll("button.opt").forEach(x => { x.disabled = true; });
-  setTimeout(() => {
-    if(finalized) return;
-    if(QI + 1 < QS.length){ QI++; showQuestion(); }
-    else finish(false);
-  }, 320);
+  setTimeout(() => { nextQuestion(); }, 300);
+}
+
+function nextQuestion(){
+  if(finalized) return;
+  if(QI + 1 < QS.length){ QI++; showQuestion(); }
+  else finish();
 }
 
 function startTimer(){
@@ -242,11 +276,17 @@ function tick(){
   el("clock").textContent = String(Math.ceil(left / 1000));
   el("barFill").style.width = (left / LIMIT * 100).toFixed(1) + "%";
   el("timerWrap").classList.toggle("urgent", left <= 3000);
-  if(left <= 0){ stopTimer(); finish(true); }
+  if(left <= 0){ stopTimer(); timeUp(); }
+}
+function timeUp(){
+  if(qLocked || finalized) return;
+  qLocked = true;
+  el("opts").querySelectorAll("button.opt").forEach(x => { x.disabled = true; });
+  nextQuestion();
 }
 
-async function writeResult(timedOut){
-  const payload = { answers: ANSWERS, done: true, timedOut: !!timedOut };
+async function writeResult(){
+  const payload = { answers: ANSWERS, done: true, timedOut: false };
   for(let i = 0; i < 2; i++){
     try{ await updateDoc(entryRef(), payload); return true; }
     catch(e){ console.error(e); }
@@ -258,21 +298,27 @@ async function writeResult(timedOut){
   return false;
 }
 
-async function finish(timedOut){
+async function finish(){
   if(finalized) return;
   finalized = true; qLocked = true;
   stopTimer();
-  if(timedOut) el("clock").textContent = "0";
-  const ok = await writeResult(timedOut);
+  const ok = await writeResult();
+  el("quizStep").classList.add("hide");
+  const answered = QS.filter(q => ANSWERS[q.id]).length;
+  const t = teamOf(TEAM);
+  const d = el("done");
   if(!ok){
-    showDone("حصلت مشكلة في التسجيل.", "اسمك اتسجل بس الإجابة مش وصلت. كلم المسؤول عشان يسجلك.");
+    d.innerHTML = '<div class="res"><span class="big">حصلت مشكلة في التسجيل</span><div class="line">إجاباتك مش وصلت. كلم المسؤول عشان يسجلك.</div></div>';
     return;
   }
-  if(timedOut){
-    showDone("خلص الوقت يا " + NAME + " ⏱", "السؤال كان مفتوح ١٠ ثواني ومجابتش إجابة في الوقت. اسمك اتسجل، بس مش داخل السحب.");
-  }else{
-    showDone("تم تسجيلك يا " + NAME + " ✓", "اسمك داخل السحب. اللي جاوب صح هو اللي هيتسحب عليه، والنتيجة هتتعلن قريب.");
-  }
+  d.innerHTML = "";
+  const card = document.createElement("div"); card.className = "res";
+  const big = document.createElement("span"); big.className = "big"; big.textContent = "تم يا " + NAME + " ✓";
+  const l1 = document.createElement("div"); l1.className = "line"; l1.textContent = "فريقك: " + (t ? t.emoji + " " + t.label : "—");
+  const l2 = document.createElement("div"); l2.className = "line"; l2.textContent = "جاوبت على " + answered + " من " + QS.length + " في الوقت";
+  const note = document.createElement("div"); note.className = "note"; note.textContent = "إجاباتك اتحفظت. الترتيب والنتايج هتظهر عند المسؤول.";
+  card.appendChild(big); card.appendChild(l1); card.appendChild(l2); card.appendChild(note);
+  d.appendChild(card);
 }
 
 load();
