@@ -37,13 +37,13 @@
   button.go{width:100%;font-family:inherit;font-size:18px;font-weight:700;color:#fff;background:var(--brand);border:0;border-radius:16px;padding:16px;margin-top:16px;cursor:pointer}
   button.go:disabled{opacity:.55}
   .hint{font-size:14px;color:var(--muted);line-height:1.6;margin:10px 0 0;text-align:center}
-  .teams{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:10px;margin:0 0 4px}
-  button.team{font-family:inherit;display:flex;flex-direction:column;align-items:center;gap:6px;background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:12px 8px;cursor:pointer;color:var(--ink)}
-  button.team .em{width:64px;height:64px;display:block;object-fit:contain}
+  .teams{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:0 0 4px}
+  button.team{font-family:inherit;display:flex;flex-direction:column;align-items:center;gap:6px;background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:10px 4px;cursor:pointer;color:var(--ink)}
+  button.team .em{width:68px;height:68px;display:block;object-fit:contain;border-radius:50%}
   @media(max-width:430px){
     .teams{grid-template-columns:repeat(2,1fr);gap:10px}
     button.team{padding:12px 8px}
-    button.team .em{width:68px;height:68px}
+    button.team .em{width:72px;height:72px}
     button.team .nm{font-size:15px}
   }
   button.team .nm{font-size:14px;font-weight:700}
