@@ -132,11 +132,11 @@ const el = (id) => document.getElementById(id);
 const LIMIT = 10000;
 
 const TEAMS = [
-  { id: "nar",   label: "نار",         emoji: "🔥", img: "seal-nar.png" },
-  { id: "defa",  label: "دفة",         emoji: "⛵", img: "seal-defa.png" },
-  { id: "mizan", label: "ميزان",       emoji: "⚖️", img: "seal-mizan.png" },
-  { id: "bosla", label: "بوصلة",       emoji: "🧭", img: "seal-bosla.png" },
-  { id: "sa3a",  label: "ساعة رملية",  emoji: "⏳", img: "seal-sa3a.png" }
+  { id: "nar",   label: "نار",         emoji: "🔥", img: "seal-nar.png",   color: "#C2410C" },
+  { id: "defa",  label: "دفة",         emoji: "⛵", img: "seal-defa.png",  color: "#15803D" },
+  { id: "mizan", label: "ميزان",       emoji: "⚖️", img: "seal-mizan.png", color: "#A16207" },
+  { id: "bosla", label: "صخرة",        emoji: "🪨", img: "seal-bosla.png", color: "#1D4ED8" },
+  { id: "sa3a",  label: "ساعة رملية",  emoji: "⏳", img: "seal-sa3a.png",  color: "#6B21A8" }
 ];
 const teamOf = (id) => TEAMS.find(t => t.id === id) || null;
 
@@ -174,7 +174,7 @@ function renderTeams(){
     const b = document.createElement("button");
     b.type = "button"; b.className = "team"; b.dataset.team = t.id;
     const em = document.createElement("img"); em.className = "em"; em.src = t.img; em.alt = t.label; em.width = 48; em.height = 48; em.loading = "eager"; em.decoding = "async";
-    const nm = document.createElement("span"); nm.className = "nm"; nm.textContent = t.label;
+    const nm = document.createElement("span"); nm.className = "nm"; nm.textContent = t.label; if(t.color) nm.style.color = t.color;
     b.appendChild(em); b.appendChild(nm);
     b.addEventListener("click", () => {
       TEAM = t.id;

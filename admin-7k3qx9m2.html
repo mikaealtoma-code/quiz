@@ -131,11 +131,11 @@ const db = getFirestore(app);
 const auth = getAuth(app);
 const ADMIN_EMAIL = "quiz-admin@kalima-quiz.local";
 const TEAMS = [
-  { id: "nar",   label: "نار",         emoji: "🔥" },
-  { id: "defa",  label: "دفة",         emoji: "⛵" },
-  { id: "mizan", label: "ميزان",       emoji: "⚖️" },
-  { id: "bosla", label: "بوصلة",       emoji: "🧭" },
-  { id: "sa3a",  label: "ساعة رملية",  emoji: "⏳" }
+  { id: "nar",   label: "نار",         emoji: "🔥", color: "#C2410C" },
+  { id: "defa",  label: "دفة",         emoji: "⛵", color: "#15803D" },
+  { id: "mizan", label: "ميزان",       emoji: "⚖️", color: "#A16207" },
+  { id: "bosla", label: "صخرة",        emoji: "🪨", color: "#1D4ED8" },
+  { id: "sa3a",  label: "ساعة رملية",  emoji: "⏳", color: "#6B21A8" }
 ];
 const teamLabel = (id) => { const t = TEAMS.find(x => x.id === id); return t ? t.emoji + " " + t.label : "—"; };
 const el = (i) => document.getElementById(i);
@@ -360,6 +360,7 @@ function renderTeamRank(){
     const tr = document.createElement("tr");
     tr.innerHTML = "<td></td><td class='muted'></td><td class='ok'></td>";
     tr.children[0].textContent = r.t.emoji + " " + r.t.label;
+    if(r.t.color) tr.children[0].style.color = r.t.color;
     tr.children[1].textContent = String(r.players);
     tr.children[2].textContent = String(r.sum);
     body.appendChild(tr);
