@@ -415,9 +415,9 @@ el("draw").addEventListener("click", async () => {
 
 el("newRound").addEventListener("click", async () => {
   const r = (PUB.round||1) + 1;
-  await setDoc(doc(db, "quiz", "public"), { round: r }, { merge: true });
+  await setDoc(doc(db, "quiz", "public"), { round: r, startedAt: null, live: false }, { merge: true });
   await setDoc(doc(db, "quiz", "secret"), { winner: null }, { merge: true });
-  PUB.round = r; SEC.winner = null;
+  PUB.round = r; PUB.startedAt = null; PUB.live = false; SEC.winner = null;
   el("cRound").textContent = r; renderWinner();
   await loadEntries();
   msg("roundMsg","بدأت جولة " + r + ". الأسئلة زي ما هي.");
