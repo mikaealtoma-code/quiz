@@ -123,7 +123,7 @@
 
   <div id="done"></div>
 
-  <footer id="foot">الاسم الواحد يدخل مرة واحدة. اللي يجاوب صح على المسائل كلها هو اللي يدخل السحب.</footer>
+  <footer id="foot">كل تليفون بيدخل مرة واحدة، ولو رجع يكمل من مكانه. اللي يجاوب صح على المسائل كلها هو اللي يدخل السحب.</footer>
 </div>
 
 <script type="module">
@@ -145,9 +145,9 @@ const TEAMS = [
 ];
 const teamOf = (id) => TEAMS.find(t => t.id === id) || null;
 
-let QUIZ = null, QS = [], QI = -1;
-let NAME = "", NAMEKEY = "", TEAM = null, DEV = "";
-let ANSWERS = {}, startMs = 0, runTimer = null, running = false, finalized = false;
+let QUIZ = null, QS = [], QI = 0;
+let NAME = "", TEAM = null, DEV = "", ANSWERS = {}, DONE = false;
+let QSTART = 0, runTimer = null, running = false, finalized = false;
 
 function normName(s){
   return (s||"").trim().replace(/\s+/g," ").replace(/[\u064B-\u0652\u0670\u0640]/g,"");
@@ -165,14 +165,16 @@ function deviceId(){
   return d;
 }
 function entryRef(){
-  return doc(db, "rounds", String(QUIZ.round || 1), "entries", NAMEKEY);
-}
-function devRef(){
-  return doc(db, "rounds", String(QUIZ.round || 1), "devices", DEV);
+  return doc(db, "rounds", String(QUIZ.round || 1), "entries", DEV);
 }
 function showStartMsg(kind, text){
   const m = el("startMsg"); m.className = "msg show " + kind; m.textContent = text;
 }
+function teamLine(){
+  const t = teamOf(TEAM);
+  return t ? t.emoji + " " + t.label : "—";
+}
+
 function renderTeams(){
   const box = el("teams"); box.innerHTML = "";
   TEAMS.forEach(t => {
@@ -190,6 +192,20 @@ function renderTeams(){
   });
 }
 
+function absorb(e){
+  NAME = e.name || "";
+  TEAM = e.team || null;
+  ANSWERS = e.answers || {};
+  QI = Number(e.qi) || 0;
+  DONE = e.done === true;
+  const qs = e.qStart;
+  QSTART = (qs && typeof qs.toMillis === "function") ? qs.toMillis() : (typeof qs === "number" ? qs : 0);
+}
+
+function persist(payload){
+  updateDoc(entryRef(), payload).catch(err => console.error(err));
+}
+
 async function load(){
   try{
     const snap = await getDoc(doc(db, "quiz", "public"));
@@ -202,6 +218,22 @@ async function load(){
     el("subtitle").textContent = st;
     if(!st) el("subtitle").classList.add("hide");
     QS = (QUIZ.questions || []).filter(q => q.live !== false);
+    DEV = deviceId();
+
+    let mine = null;
+    try{ const s = await getDoc(entryRef()); if(s.exists()) mine = s.data(); }catch(err){ console.error(err); }
+
+    if(mine){
+      absorb(mine);
+      el("loading").classList.add("hide");
+      if(!QS.length){ el("loading").classList.remove("hide"); el("loading").textContent = "الأسئلة لسه ما اتحطتش."; return; }
+      if(DONE){ renderDone(); return; }
+      el("waitWho").textContent = NAME + " — " + teamLine();
+      el("waitStep").classList.remove("hide");
+      if(QUIZ.live === true) beginRun(); else watchRun();
+      return;
+    }
+
     if(QUIZ.open === false){ el("loading").classList.add("hide"); showClosed(); return; }
     if(!QS.length){ el("loading").textContent = "الأسئلة لسه ما اتحطتش."; return; }
     el("loading").classList.add("hide");
@@ -226,31 +258,28 @@ el("startBtn").addEventListener("click", async () => {
   if(name.length < 3){ showStartMsg("err","اكتب اسمك الأول (٣ حروف على الأقل)."); el("name").focus(); return; }
   if(!TEAM){ showStartMsg("err","اختار فريقك الأول."); return; }
   DEV = deviceId();
-  NAMEKEY = slug(name);
   btn.disabled = true;
   btn.innerHTML = '<span class="spinner"></span> بنسجل اسمك…';
   try{
-    const used = await getDoc(devRef());
-    if(used.exists()){
-      btn.disabled = false; btn.textContent = "يلا نبدأ";
-      showStartMsg("err","الجهاز ده دخل قبل كده. كل جهاز بيدخل مرة واحدة.");
-      return;
+    const existing = await getDoc(entryRef());
+    if(existing.exists()){
+      absorb(existing.data());
+    }else{
+      await setDoc(entryRef(), {
+        name: name, nameKey: slug(name), team: TEAM, answers: {}, qi: 0, at: serverTimestamp(), done: false
+      });
+      NAME = name;
     }
-    await setDoc(entryRef(), {
-      name: name, nameKey: NAMEKEY, team: TEAM, answers: {}, at: serverTimestamp(), done: false
-    });
-    NAME = name;
-    try{ await setDoc(devRef(), { name: name, at: serverTimestamp() }); }catch(e){ console.error(e); }
     el("startMsg").className = "msg";
     el("startStep").classList.add("hide");
-    el("waitWho").textContent = NAME + " — " + (teamOf(TEAM) ? teamOf(TEAM).emoji + " " + teamOf(TEAM).label : "");
+    el("waitWho").textContent = NAME + " — " + teamLine();
     el("waitStep").classList.remove("hide");
-    watchRun();
+    if(QUIZ.live === true) beginRun(); else watchRun();
   }catch(e){
     btn.disabled = false;
     btn.textContent = "يلا نبدأ";
     if(e && (e.code === "permission-denied" || String(e.message || "").includes("permission"))){
-      showStartMsg("err","الاسم ده مسجل قبل كده. كل اسم بيدخل مرة واحدة، فمش هينفع تجرب تاني بنفس الاسم.");
+      showStartMsg("err","التسجيل مقفول دلوقتي. كلم المسؤول.");
     }else{
       console.error(e);
       showStartMsg("err","حصلت مشكلة، جرب تاني بعد شوية.");
@@ -261,37 +290,47 @@ el("startBtn").addEventListener("click", async () => {
 function watchRun(){
   onSnapshot(doc(db, "quiz", "public"), (snap) => {
     const d = snap.data() || {};
-    if(d.live === true && d.startedAt && !running){
-      const ms = (d.startedAt && typeof d.startedAt.toMillis === "function") ? d.startedAt.toMillis() : Number(d.startedAt);
-      startMs = ms;
-      beginRun();
-    }
+    if(d.live === true && !running && !finalized) beginRun();
   }, (e) => console.error(e));
 }
 
 function beginRun(){
+  if(running || finalized) return;
+  if(QI >= QS.length){ finish(); return; }
   running = true;
   el("waitStep").classList.add("hide");
   el("quizStep").classList.remove("hide");
-  QI = -1;
-  runTimer = setInterval(tickRun, 100);
+  if(!QSTART){
+    QSTART = Date.now();
+    persist({ qi: QI, qStart: serverTimestamp() });
+  }
+  renderQuestion(QI);
+  if(runTimer) clearInterval(runTimer);
+  runTimer = setInterval(tickRun, 150);
   tickRun();
 }
+
 function stopRun(){
   if(runTimer){ clearInterval(runTimer); runTimer = null; }
 }
-function currentIndex(){
-  return Math.floor((Date.now() - startMs) / LIMIT);
-}
+
 function tickRun(){
   if(finalized) return;
-  const idx = currentIndex();
-  if(idx >= QS.length){ stopRun(); finish(); return; }
-  if(idx !== QI){ QI = idx; renderQuestion(idx); }
-  const left = LIMIT - ((Date.now() - startMs) % LIMIT);
+  const left = LIMIT - (Date.now() - QSTART);
+  if(left <= 0){ advance(); return; }
   el("clock").textContent = String(Math.ceil(left / 1000));
   el("barFill").style.width = (left / LIMIT * 100).toFixed(1) + "%";
   el("timerWrap").classList.toggle("urgent", left <= 3000);
+}
+
+function advance(){
+  if(finalized) return;
+  QI++;
+  if(QI >= QS.length){ finish(); return; }
+  QSTART = Date.now();
+  persist({ answers: ANSWERS, qi: QI, qStart: serverTimestamp() });
+  renderQuestion(QI);
+  tickRun();
 }
 
 function renderQuestion(i){
@@ -311,6 +350,7 @@ function renderQuestion(i){
     b.addEventListener("click", () => pick(q, o, b));
     box.appendChild(b);
   });
+  el("timerWrap").classList.remove("urgent");
 }
 
 function pick(q, o, btn){
@@ -318,43 +358,41 @@ function pick(q, o, btn){
   ANSWERS[q.id] = o.id;
   btn.classList.add("picked");
   el("opts").querySelectorAll("button.opt").forEach(x => { x.disabled = true; });
+  advance();
 }
 
-async function writeResult(){
-  const payload = { answers: ANSWERS, done: true, timedOut: false };
-  for(let i = 0; i < 2; i++){
-    try{ await updateDoc(entryRef(), payload); return true; }
-    catch(e){ console.error(e); }
-  }
-  try{
-    const s = await getDoc(entryRef());
-    if(s.exists() && s.data().done === true) return true;
-  }catch(e){ console.error(e); }
-  return false;
+function renderDone(){
+  const answered = QS.filter(q => ANSWERS[q.id]).length;
+  const d = el("done");
+  d.innerHTML = "";
+  const card = document.createElement("div"); card.className = "res";
+  const big = document.createElement("span"); big.className = "big"; big.textContent = "خلصت يا " + NAME + " ✓";
+  const l1 = document.createElement("div"); l1.className = "line"; l1.textContent = "فريقك: " + teamLine();
+  const l2 = document.createElement("div"); l2.className = "line"; l2.textContent = "جاوبت على " + answered + " من " + QS.length + " في الوقت";
+  const note = document.createElement("div"); note.className = "note"; note.textContent = "إجاباتك اتحفظت. الترتيب والنتايج هتظهر عند المسؤول.";
+  card.appendChild(big); card.appendChild(l1); card.appendChild(l2); card.appendChild(note);
+  d.appendChild(card);
 }
 
 async function finish(){
   if(finalized) return;
   finalized = true;
   stopRun();
-  const ok = await writeResult();
   el("quizStep").classList.add("hide");
-  const answered = QS.filter(q => ANSWERS[q.id]).length;
-  const t = teamOf(TEAM);
-  const d = el("done");
-  d.innerHTML = "";
-  const card = document.createElement("div"); card.className = "res";
+  let ok = false;
+  for(let i = 0; i < 2; i++){
+    try{ await updateDoc(entryRef(), { answers: ANSWERS, qi: QI, done: true }); ok = true; break; }
+    catch(e){ console.error(e); }
+  }
   if(!ok){
+    const d = el("done"); d.innerHTML = "";
+    const card = document.createElement("div"); card.className = "res";
     const big = document.createElement("span"); big.className = "big"; big.textContent = "حصلت مشكلة في التسجيل";
     const line = document.createElement("div"); line.className = "line"; line.textContent = "إجاباتك مش وصلت. كلم المسؤول عشان يسجلك.";
-    card.appendChild(big); card.appendChild(line); d.appendChild(card); return;
+    card.appendChild(big); card.appendChild(line); d.appendChild(card);
+    return;
   }
-  const big = document.createElement("span"); big.className = "big"; big.textContent = "خلصت يا " + NAME + " ✓";
-  const l1 = document.createElement("div"); l1.className = "line"; l1.textContent = "فريقك: " + (t ? t.emoji + " " + t.label : "—");
-  const l2 = document.createElement("div"); l2.className = "line"; l2.textContent = "جاوبت على " + answered + " من " + QS.length + " في الوقت";
-  const note = document.createElement("div"); note.className = "note"; note.textContent = "إجاباتك اتحفظت. الترتيب والنتايج هتظهر عند المسؤول.";
-  card.appendChild(big); card.appendChild(l1); card.appendChild(l2); card.appendChild(note);
-  d.appendChild(card);
+  renderDone();
 }
 
 load();
