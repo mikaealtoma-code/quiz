@@ -134,7 +134,7 @@ import { firebaseConfig } from "./firebase-config.js";
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 const el = (id) => document.getElementById(id);
-const LIMIT = 10000;
+const LIMIT = 15000;
 
 const TEAMS = [
   { id: "nar",   label: "نار",         emoji: "🔥", img: "seal-nar.png",   color: "#C2410C" },
@@ -148,7 +148,7 @@ const teamOf = (id) => TEAMS.find(t => t.id === id) || null;
 let QUIZ = null, QS = [], QI = 0;
 let NAME = "", TEAM = null, DEV = "", ANSWERS = {}, DONE = false;
 let QSTART = 0, runTimer = null, running = false, finalized = false;
-let QLEFT = 0, RUNLEFT = 0, lastTick = 0, RUNC = 150000;
+let QLEFT = 0, RUNLEFT = 0, lastTick = 0, RUNC = 170000;
 
 function normName(s){
   return (s||"").trim().replace(/\s+/g," ").replace(/[\u064B-\u0652\u0670\u0640]/g,"");
