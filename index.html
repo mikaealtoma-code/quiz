@@ -148,6 +148,7 @@ const teamOf = (id) => TEAMS.find(t => t.id === id) || null;
 let QUIZ = null, QS = [], QI = 0;
 let NAME = "", TEAM = null, DEV = "", ANSWERS = {}, DONE = false;
 let QSTART = 0, runTimer = null, running = false, finalized = false;
+let RUNEND = 0, RUNC = 150000;
 
 function normName(s){
   return (s||"").trim().replace(/\s+/g," ").replace(/[\u064B-\u0652\u0670\u0640]/g,"");
@@ -202,6 +203,17 @@ function absorb(e){
   QSTART = (qs && typeof qs.toMillis === "function") ? qs.toMillis() : (typeof qs === "number" ? qs : 0);
 }
 
+function runEndFrom(d){
+  const v = d && d.startedAt;
+  let ms = 0;
+  if(v){
+    if(typeof v.toMillis === "function") ms = v.toMillis();
+    else if(typeof v.seconds === "number") ms = v.seconds * 1000;
+    else if(typeof v === "number") ms = v;
+  }
+  return ms ? ms + RUNC : 0;
+}
+
 function persist(payload){
   updateDoc(entryRef(), payload).catch(err => console.error(err));
 }
@@ -211,6 +223,7 @@ async function load(){
     const snap = await getDoc(doc(db, "quiz", "public"));
     if(!snap.exists()){ el("loading").textContent = "الأسئلة لسه ما اتحطتش."; return; }
     QUIZ = snap.data();
+    RUNEND = runEndFrom(QUIZ);
     const t = (QUIZ.title || "").trim() || "سحب";
     el("title").textContent = t;
     document.title = t;
@@ -290,6 +303,7 @@ el("startBtn").addEventListener("click", async () => {
 function watchRun(){
   onSnapshot(doc(db, "quiz", "public"), (snap) => {
     const d = snap.data() || {};
+    RUNEND = runEndFrom(d) || RUNEND;
     if(d.live === true && !running && !finalized) beginRun();
   }, (e) => console.error(e));
 }
@@ -300,6 +314,7 @@ function beginRun(){
   running = true;
   el("waitStep").classList.add("hide");
   el("quizStep").classList.remove("hide");
+  if(!RUNEND) RUNEND = Date.now() + RUNC;
   if(!QSTART){
     QSTART = Date.now();
     persist({ qi: QI, qStart: serverTimestamp() });
@@ -316,15 +331,21 @@ function stopRun(){
 
 function tickRun(){
   if(finalized) return;
-  const left = LIMIT - (Date.now() - QSTART);
+  const now = Date.now();
+  const capLeft = RUNEND ? RUNEND - now : Infinity;
+  const left = LIMIT - (now - QSTART);
+  if(capLeft <= 0){ finish(); return; }
   if(left <= 0){ advance(); return; }
-  el("clock").textContent = String(Math.ceil(left / 1000));
-  el("barFill").style.width = (left / LIMIT * 100).toFixed(1) + "%";
-  el("timerWrap").classList.toggle("urgent", left <= 3000);
+  const shown = Math.min(left, capLeft);
+  const span = capLeft < left ? RUNC : LIMIT;
+  el("clock").textContent = String(Math.ceil(shown / 1000));
+  el("barFill").style.width = (shown / span * 100).toFixed(1) + "%";
+  el("timerWrap").classList.toggle("urgent", shown <= 3000);
 }
 
 function advance(){
   if(finalized) return;
+  if(RUNEND && Date.now() >= RUNEND){ finish(); return; }
   QI++;
   if(QI >= QS.length){ finish(); return; }
   QSTART = Date.now();
