@@ -148,7 +148,7 @@ const teamOf = (id) => TEAMS.find(t => t.id === id) || null;
 let QUIZ = null, QS = [], QI = 0;
 let NAME = "", TEAM = null, DEV = "", ANSWERS = {}, DONE = false;
 let QSTART = 0, runTimer = null, running = false, finalized = false;
-let RUNEND = 0, RUNC = 150000;
+let QLEFT = 0, RUNLEFT = 0, lastTick = 0, RUNC = 150000;
 
 function normName(s){
   return (s||"").trim().replace(/\s+/g," ").replace(/[\u064B-\u0652\u0670\u0640]/g,"");
@@ -199,19 +199,10 @@ function absorb(e){
   ANSWERS = e.answers || {};
   QI = Number(e.qi) || 0;
   DONE = e.done === true;
+  QLEFT = typeof e.qLeft === "number" ? Math.max(0, e.qLeft) : 0;
+  RUNLEFT = typeof e.runLeft === "number" ? Math.max(0, e.runLeft) : 0;
   const qs = e.qStart;
   QSTART = (qs && typeof qs.toMillis === "function") ? qs.toMillis() : (typeof qs === "number" ? qs : 0);
-}
-
-function runEndFrom(d){
-  const v = d && d.startedAt;
-  let ms = 0;
-  if(v){
-    if(typeof v.toMillis === "function") ms = v.toMillis();
-    else if(typeof v.seconds === "number") ms = v.seconds * 1000;
-    else if(typeof v === "number") ms = v;
-  }
-  return ms ? ms + RUNC : 0;
 }
 
 function persist(payload){
@@ -223,7 +214,6 @@ async function load(){
     const snap = await getDoc(doc(db, "quiz", "public"));
     if(!snap.exists()){ el("loading").textContent = "الأسئلة لسه ما اتحطتش."; return; }
     QUIZ = snap.data();
-    RUNEND = runEndFrom(QUIZ);
     const t = (QUIZ.title || "").trim() || "سحب";
     el("title").textContent = t;
     document.title = t;
@@ -303,7 +293,6 @@ el("startBtn").addEventListener("click", async () => {
 function watchRun(){
   onSnapshot(doc(db, "quiz", "public"), (snap) => {
     const d = snap.data() || {};
-    RUNEND = runEndFrom(d) || RUNEND;
     if(d.live === true && !running && !finalized) beginRun();
   }, (e) => console.error(e));
 }
@@ -314,12 +303,11 @@ function beginRun(){
   running = true;
   el("waitStep").classList.add("hide");
   el("quizStep").classList.remove("hide");
-  if(!RUNEND) RUNEND = Date.now() + RUNC;
-  if(!QSTART){
-    QSTART = Date.now();
-    persist({ qi: QI, qStart: serverTimestamp() });
-  }
+  if(!RUNLEFT) RUNLEFT = RUNC;
+  if(!QLEFT) QLEFT = LIMIT;
+  if(QLEFT <= 0) QLEFT = LIMIT;
   renderQuestion(QI);
+  lastTick = Date.now();
   if(runTimer) clearInterval(runTimer);
   runTimer = setInterval(tickRun, 150);
   tickRun();
@@ -329,15 +317,34 @@ function stopRun(){
   if(runTimer){ clearInterval(runTimer); runTimer = null; }
 }
 
+function pauseRun(){
+  if(!running || finalized) return;
+  tickRun();
+  stopRun();
+  persist({ qi: QI, answers: ANSWERS, qLeft: Math.round(Math.max(0, QLEFT)), runLeft: Math.round(Math.max(0, RUNLEFT)) });
+}
+
+function resumeRun(){
+  if(!running || finalized) return;
+  if(runTimer) return;
+  lastTick = Date.now();
+  runTimer = setInterval(tickRun, 150);
+  tickRun();
+}
+
 function tickRun(){
   if(finalized) return;
   const now = Date.now();
-  const capLeft = RUNEND ? RUNEND - now : Infinity;
-  const left = LIMIT - (now - QSTART);
-  if(capLeft <= 0){ finish(); return; }
-  if(left <= 0){ advance(); return; }
-  const shown = Math.min(left, capLeft);
-  const span = capLeft < left ? RUNC : LIMIT;
+  const dt = lastTick ? Math.max(0, now - lastTick) : 0;
+  lastTick = now;
+  if(runTimer){
+    RUNLEFT -= dt;
+    QLEFT -= dt;
+  }
+  if(RUNLEFT <= 0){ finish(); return; }
+  if(QLEFT <= 0){ advance(); return; }
+  const shown = Math.min(QLEFT, RUNLEFT);
+  const span = RUNLEFT < QLEFT ? RUNC : LIMIT;
   el("clock").textContent = String(Math.ceil(shown / 1000));
   el("barFill").style.width = (shown / span * 100).toFixed(1) + "%";
   el("timerWrap").classList.toggle("urgent", shown <= 3000);
@@ -345,11 +352,11 @@ function tickRun(){
 
 function advance(){
   if(finalized) return;
-  if(RUNEND && Date.now() >= RUNEND){ finish(); return; }
+  if(RUNLEFT <= 0){ finish(); return; }
   QI++;
   if(QI >= QS.length){ finish(); return; }
-  QSTART = Date.now();
-  persist({ answers: ANSWERS, qi: QI, qStart: serverTimestamp() });
+  QLEFT = LIMIT;
+  persist({ answers: ANSWERS, qi: QI, qLeft: QLEFT, runLeft: Math.round(RUNLEFT) });
   renderQuestion(QI);
   tickRun();
 }
@@ -415,6 +422,12 @@ async function finish(){
   }
   renderDone();
 }
+
+document.addEventListener("visibilitychange", () => {
+  if(document.visibilityState === "hidden") pauseRun();
+  else resumeRun();
+});
+window.addEventListener("pagehide", pauseRun);
 
 load();
 </script>

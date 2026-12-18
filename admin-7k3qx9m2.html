@@ -288,6 +288,22 @@ async function loadAll(){
   el("cRound").textContent = PUB.round || 1;
   renderQs(); renderWinner();
   await loadEntries();
+  watchPublic();
+}
+
+let PUBSUN = null;
+function watchPublic(){
+  if(PUBSUN){ try{ PUBSUN(); }catch(e){} PUBSUN = null; }
+  PUBSUN = onSnapshot(doc(db, "quiz", "public"), (snap) => {
+    if(!snap.exists()) return;
+    const d = snap.data() || {};
+    const prevRound = PUB ? (PUB.round || 1) : 1;
+    PUB = d;
+    PUB.questions = PUB.questions || [];
+    el("cRound").textContent = PUB.round || 1;
+    if((PUB.round || 1) !== prevRound){ loadEntries(); }
+    else { paintEntries(); }
+  }, (e) => console.error(e));
 }
 
 function scoreOf(e){
