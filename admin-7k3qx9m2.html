@@ -372,22 +372,26 @@ function paintEntries(){
 
 function renderTeamRank(){
   const box = el("teamRank"); box.innerHTML = "";
+  const qn = (PUB && PUB.questions ? PUB.questions : []).filter(q => q.live !== false).length;
   const rows = TEAMS.map(t => {
     const mine = ENTRIES.filter(e => e.team === t.id);
     const sum = mine.reduce((a, e) => a + scoreOf(e), 0);
-    return { t, players: mine.length, sum };
+    const possible = mine.length * qn;
+    const pct = possible ? Math.round(sum / possible * 100) : null;
+    return { t, players: mine.length, sum, possible, pct };
   }).sort((a, b) => b.sum - a.sum || b.players - a.players);
   if(!ENTRIES.length){ box.innerHTML = '<p class="muted">مفيش فرق لسه.</p>'; return; }
   const tb = document.createElement("table");
-  tb.innerHTML = "<thead><tr><th>الفريق</th><th>لاعبين</th><th>مجموع صح</th></tr></thead>";
+  tb.innerHTML = "<thead><tr><th>الفريق</th><th>لاعبين</th><th>مجموع صح</th><th>نسبة النجاح</th></tr></thead>";
   const body = document.createElement("tbody");
   rows.forEach(r => {
     const tr = document.createElement("tr");
-    tr.innerHTML = "<td></td><td class='muted'></td><td class='ok'></td>";
+    tr.innerHTML = "<td></td><td class='muted'></td><td class='ok'></td><td class='ok'></td>";
     tr.children[0].textContent = r.t.emoji + " " + r.t.label;
     if(r.t.color) tr.children[0].style.color = r.t.color;
     tr.children[1].textContent = String(r.players);
     tr.children[2].textContent = String(r.sum);
+    tr.children[3].textContent = r.pct === null ? "—" : (r.pct + "%");
     body.appendChild(tr);
   });
   tb.appendChild(body); box.appendChild(tb);
